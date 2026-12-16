@@ -105,7 +105,9 @@ export default function PartnerDashboardPage({ forcedRole }) {
   const [assignCpId, setAssignCpId] = useState('');
 
   const partnerId = String(
-    partner?.areaAdminId || partner?.amId || partner?.cpId || partner?.id || ''
+    roleView === 'channel_partner'
+      ? partner?.cpCode || partner?.partnerCode || partner?.cpId || partner?.agentId || partner?.id || ''
+      : partner?.areaAdminId || partner?.amId || partner?.id || ''
   );
   const stateName = partner?.stateName || 'Maharashtra';
   const districtName = partner?.districtName || 'Nagpur';

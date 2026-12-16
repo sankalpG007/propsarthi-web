@@ -360,9 +360,16 @@ export async function fetchPartnerLeadsByStatus(partnerId, status, role = 'area_
     role === 'channel_partner'
       ? `/Leads/getLeadsByAgentCpIdAndStatus/${partnerId}/${status}`
       : `/Leads/getLeadsByAssingByAndStatus/${partnerId}/${status}`;
-  const res = await apiClient.get(endpoint);
-  const data = res.data?.data ?? res.data;
-  return Array.isArray(data) ? data : [];
+  try {
+    const res = await apiClient.get(endpoint);
+    const data = res.data?.data ?? res.data;
+    return Array.isArray(data) ? data : [];
+  } catch (error) {
+    if (error?.response?.status === 404) {
+      return [];
+    }
+    throw error;
+  }
 }
 
 export async function fetchUnassignedDistrictInquiries(
