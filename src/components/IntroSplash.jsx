@@ -48,9 +48,9 @@ export default function IntroSplash({ children }) {
       {children}
       {visible && (
         <div
-          className={`fixed inset-0 z-50 h-[100dvh] w-screen overflow-hidden bg-[#0B2559] transition-opacity duration-300 ${
-    fadeOut ? 'opacity-0 pointer-events-none' : 'opacity-100'
-  }`}
+          className={`fixed inset-0 z-50 flex items-center justify-center bg-[#0B2559] transition-opacity duration-350 ${
+            fading ? 'opacity-0' : 'opacity-100'
+          }`}
         >
           {/* Top-left Brand Mark */}
           <div className="absolute left-4 top-4 z-10 rounded-xl bg-[#0B2559]/80 px-3 py-2 backdrop-blur-sm">
@@ -59,16 +59,16 @@ export default function IntroSplash({ children }) {
 
           {/* Full-screen Video */}
           <video
-    ref={videoRef}
-    src={introVideo}
-    autoPlay
-    muted={isMuted}
-    playsInline
-    preload="auto"
-    onEnded={handleFinish}
-    onError={handleFinish}
-    className="h-full w-full object-cover object-center"
-  />
+            ref={videoRef}
+            src={introVideo}
+            autoPlay
+            muted={muted}
+            playsInline
+            preload="auto"
+            onEnded={dismissIntro}
+            onError={dismissIntro}
+            className="h-full w-full object-contain md:object-cover"
+          />
 
           {/* Bottom-right Controls */}
           <div className="absolute bottom-6 right-6 z-10 flex items-center gap-3">
