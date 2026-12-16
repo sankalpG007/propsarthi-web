@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 export const REMOTE_BASE_URL = 'https://api.propsarthi.in/PropSarthiProject';
-export const BASE_URL = import.meta.env.DEV ? '/PropSarthiProject' : REMOTE_BASE_URL;
+export const BASE_URL = '/PropSarthiProject';
 export const API_BASE_URL = `${BASE_URL}/api`;
 export const CUSTOMER_BASE_URL = `${API_BASE_URL}/Customer`;
 export const PROPERTY_SITE_BASE_URL = `${API_BASE_URL}/propertieSite`;

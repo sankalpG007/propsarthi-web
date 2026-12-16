@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/PropSarthiProject/:path*",
+      "destination": "https://api.propsarthi.in/PropSarthiProject/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
