@@ -1,0 +1,838 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import {
+  Users,
+  Building2,
+  RefreshCw,
+  Phone,
+  MessageCircle,
+  Plus,
+  Search,
+  CreditCard,
+  X,
+  StickyNote,
+  UserPlus,
+  CheckCircle2,
+  XCircle,
+  ClipboardList,
+  TrendingUp,
+} from 'lucide-react';
+import {
+  fetchPartnerOwnLeads,
+  fetchPartnerLeadsByStatus,
+  fetchPropertiesByAreaAdmin,
+  fetchAllProperties,
+  fetchAreaAdminInquiryCount,
+  fetchUnassignedDistrictInquiries,
+  createPartnerLead,
+  updateLeadStatus,
+  addLeadNote,
+  assignLeadToPartner,
+  createPropertyListing,
+  updatePropertyListingStatus,
+} from '../api/propsarthiApi';
+import PropertyCard from '../components/PropertyCard';
+
+const STATUS_TABS = [
+  'All',
+  'Unassigned Inquiries',
+  'New',
+  'Hot',
+  'Warm',
+  'Cold',
+  'Site Visit',
+  'Closed',
+];
+
+export default function PartnerDashboardPage({ forcedRole }) {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+
+  const [partner] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('propsarthi_partner') || 'null');
+    } catch {
+      return null;
+    }
+  });
+
+  const roleView = forcedRole || partner?.role || 'area_admin';
+  const activeSection = pathname.endsWith('/leads')
+    ? 'leads'
+    : pathname.endsWith('/listing')
+      ? 'listing'
+      : pathname.endsWith('/properties')
+        ? 'properties'
+        : 'home';
+
+  const [leadTab, setLeadTab] = useState('All');
+  const [listingTab, setListingTab] = useState('All Listings');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [propSearch, setPropSearch] = useState('');
+
+  const [leads, setLeads] = useState([]);
+  const [unassignedLeads, setUnassignedLeads] = useState([]);
+  const [allProperties, setAllProperties] = useState([]);
+  const [myProperties, setMyProperties] = useState([]);
+  const [inquiryCount, setInquiryCount] = useState(0);
+  const [fetchingData, setFetchingData] = useState(false);
+
+  const [showAddLead, setShowAddLead] = useState(false);
+  const [newLead, setNewLead] = useState({
+    customerName: '',
+    mobileNo: '',
+    email: '',
+    propertyTitle: '',
+    propertyType: 'Apartment',
+    budget: '',
+    status: 'Hot',
+    notes: '',
+  });
+
+  const [showAddListing, setShowAddListing] = useState(false);
+  const [newListing, setNewListing] = useState({
+    title: '',
+    propertyType: 'Apartment',
+    price: '',
+    location: '',
+    bhkConfiguration: '2 BHK',
+    area: '',
+    description: '',
+  });
+
+  const [noteModalLead, setNoteModalLead] = useState(null);
+  const [noteText, setNoteText] = useState('');
+  const [assignCpId, setAssignCpId] = useState('');
+
+  const partnerId = String(
+    partner?.areaAdminId || partner?.amId || partner?.cpId || partner?.id || ''
+  );
+  const stateName = partner?.stateName || 'Maharashtra';
+  const districtName = partner?.districtName || 'Nagpur';
+
+  const loadPartnerData = async () => {
+    if (!partnerId) return;
+    setFetchingData(true);
+    try {
+      const [ownLeads, statusLeads, areaProps, catalogProps, unassigned, inqCnt] =
+        await Promise.all([
+          fetchPartnerOwnLeads(partnerId, roleView).catch(() => []),
+          fetchPartnerLeadsByStatus(
+            partnerId,
+            leadTab === 'All' || leadTab === 'Unassigned Inquiries' ? 'Hot' : leadTab,
+            roleView
+          ).catch(() => []),
+          fetchPropertiesByAreaAdmin(partnerId).catch(() => []),
+          fetchAllProperties().catch(() => []),
+          roleView === 'area_admin'
+            ? fetchUnassignedDistrictInquiries(stateName, districtName).catch(() => [])
+            : Promise.resolve([]),
+          roleView === 'area_admin'
+            ? fetchAreaAdminInquiryCount(partnerId).catch(() => 0)
+            : Promise.resolve(0),
+        ]);
+
+      setLeads(statusLeads.length ? statusLeads : ownLeads);
+      setUnassignedLeads(unassigned);
+      setMyProperties(areaProps);
+      setAllProperties(catalogProps.length ? catalogProps : areaProps);
+      setInquiryCount(inqCnt || unassigned.length);
+    } finally {
+      setFetchingData(false);
+    }
+  };
+
+  useEffect(() => {
+    if (partnerId) {
+      loadPartnerData();
+    }
+  }, [partnerId, leadTab, roleView]);
+
+  const filteredLeads = useMemo(() => {
+    const source =
+      leadTab === 'Unassigned Inquiries' || leadTab === 'New'
+        ? unassignedLeads.length
+          ? unassignedLeads
+          : leads
+        : leads;
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return source;
+    return source.filter(
+      (l) =>
+        (l.customerName || l.name || '').toLowerCase().includes(q) ||
+        (l.mobileNo || l.phone || '').toLowerCase().includes(q) ||
+        (l.propertyTitle || l.location || '').toLowerCase().includes(q)
+    );
+  }, [leads, unassignedLeads, leadTab, searchQuery]);
+
+  const filteredProperties = useMemo(() => {
+    const q = propSearch.trim().toLowerCase();
+    if (!q) return allProperties;
+    return allProperties.filter(
+      (p) =>
+        p.title?.toLowerCase().includes(q) ||
+        p.location?.toLowerCase().includes(q) ||
+        p.propertyType?.toLowerCase().includes(q)
+    );
+  }, [allProperties, propSearch]);
+
+  const filteredListings = useMemo(() => {
+    const source = myProperties.length ? myProperties : allProperties;
+    if (listingTab === 'All Listings') return source;
+    return source.filter((p) =>
+      (p.status || '').toLowerCase().includes(listingTab.split(' ')[0].toLowerCase())
+    );
+  }, [myProperties, allProperties, listingTab]);
+
+  const kpis = useMemo(() => {
+    const countStatus = (s) =>
+      leads.filter((l) => (l.status || '').toLowerCase().includes(s.toLowerCase())).length;
+    return {
+      totalInquiries: inquiryCount || unassignedLeads.length,
+      totalLeads: leads.length + unassignedLeads.length,
+      totalProperties: allProperties.length,
+      pendingApprovals: allProperties.filter((p) =>
+        (p.status || '').toLowerCase().includes('pending')
+      ).length,
+      hot: countStatus('Hot'),
+      warm: countStatus('Warm'),
+      cold: countStatus('Cold'),
+      closedVisits: countStatus('Closed') + countStatus('Visit'),
+    };
+  }, [leads, unassignedLeads, allProperties, inquiryCount]);
+
+  if (!partner) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-16 text-center">
+        <h2 className="text-xl font-bold text-[#0B2559]">Partner CRM Access</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          Sign in as a Channel Partner or Area Admin to manage your workspace.
+        </p>
+        <Link
+          to={`/auth?portal=partner&role=${roleView}`}
+          className="mt-5 inline-block rounded-xl bg-[#0B2559] px-6 py-2.5 text-sm font-bold text-white"
+        >
+          Go to Partner Login
+        </Link>
+      </div>
+    );
+  }
+
+  const handleCreateLead = async (e) => {
+    e.preventDefault();
+    try {
+      await createPartnerLead({
+        ...newLead,
+        amId: partnerId,
+        cpId: partnerId,
+        stateName,
+        districtName,
+      });
+      setShowAddLead(false);
+      setNewLead({
+        customerName: '',
+        mobileNo: '',
+        email: '',
+        propertyTitle: '',
+        propertyType: 'Apartment',
+        budget: '',
+        status: 'Hot',
+        notes: '',
+      });
+      loadPartnerData();
+    } catch {
+      alert('Could not create lead. Please check fields and try again.');
+    }
+  };
+
+  const handleCreateListing = async (e) => {
+    e.preventDefault();
+    try {
+      await createPropertyListing(partnerId, {
+        ...newListing,
+        stateName,
+        districtName,
+        areaAdminAmId: partnerId,
+      });
+      setShowAddListing(false);
+      setNewListing({
+        title: '',
+        propertyType: 'Apartment',
+        price: '',
+        location: '',
+        bhkConfiguration: '2 BHK',
+        area: '',
+        description: '',
+      });
+      loadPartnerData();
+    } catch {
+      alert('Could not create listing. Please check fields and try again.');
+    }
+  };
+
+  const handleStatusChange = async (leadId, status) => {
+    try {
+      await updateLeadStatus(leadId, status);
+      loadPartnerData();
+    } catch {
+      alert('Failed to update lead status.');
+    }
+  };
+
+  const handleSaveNote = async (e) => {
+    e.preventDefault();
+    if (!noteModalLead || !noteText.trim()) return;
+    try {
+      await addLeadNote(noteModalLead.id || noteModalLead.leadId, noteText.trim(), partnerId);
+      setNoteModalLead(null);
+      setNoteText('');
+      loadPartnerData();
+    } catch {
+      alert('Failed to add note.');
+    }
+  };
+
+  const handleAssignLead = async (leadId) => {
+    if (!assignCpId.trim()) return;
+    try {
+      await assignLeadToPartner(leadId, assignCpId.trim());
+      setAssignCpId('');
+      loadPartnerData();
+    } catch {
+      alert('Failed to assign lead.');
+    }
+  };
+
+  const handleListingApproval = async (propertyId, status) => {
+    try {
+      await updatePropertyListingStatus(propertyId, status);
+      loadPartnerData();
+    } catch {
+      alert(`Failed to update listing status to ${status}.`);
+    }
+  };
+
+  const renderLeadCard = (lead, idx) => {
+    const leadId = lead.id || lead.leadId || idx;
+    const phone = (lead.mobileNo || lead.phone || '').replace(/\D/g, '');
+    return (
+      <div
+        key={leadId}
+        className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center"
+      >
+        <div>
+          <div className="flex items-center gap-2">
+            <h3 className="font-bold text-[#0B2559]">
+              {lead.customerName || lead.name || 'Prospect'}
+            </h3>
+            <span className="rounded-full bg-[#F5B800]/20 px-2.5 py-0.5 text-[11px] font-bold text-[#0B2559]">
+              {lead.status || leadTab}
+            </span>
+          </div>
+          <p className="mt-0.5 text-xs text-slate-500">
+            +91 {phone || 'N/A'} • {lead.propertyTitle || lead.location || 'District Inquiry'}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {phone && (
+            <>
+              <a
+                href={`tel:+91${phone}`}
+                className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-[#0B2559] hover:bg-slate-200"
+              >
+                <Phone className="h-3.5 w-3.5" />
+                Call
+              </a>
+              <a
+                href={`https://wa.me/91${phone}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                WhatsApp
+              </a>
+            </>
+          )}
+
+          <select
+            value={lead.status || 'Hot'}
+            onChange={(e) => handleStatusChange(leadId, e.target.value)}
+            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 outline-none"
+          >
+            {['Hot', 'Warm', 'Cold', 'Site Visit', 'Closed'].map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            onClick={() => setNoteModalLead(lead)}
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+          >
+            <StickyNote className="h-3.5 w-3.5" />
+            Note
+          </button>
+
+          {roleView === 'area_admin' && (
+            <div className="flex items-center gap-1">
+              <input
+                type="text"
+                placeholder="CP ID"
+                value={assignCpId}
+                onChange={(e) => setAssignCpId(e.target.value)}
+                className="w-20 rounded-lg border border-slate-200 px-2 py-1 text-xs outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => handleAssignLead(leadId)}
+                className="inline-flex items-center gap-1 rounded-lg bg-[#0B2559] px-2.5 py-1.5 text-xs font-bold text-white"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                Assign
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-[#0B2559] p-6 text-white shadow-lg">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="rounded-full bg-[#F5B800] px-2.5 py-0.5 text-[11px] font-bold text-[#0B2559]">
+              {roleView === 'channel_partner' ? 'CHANNEL PARTNER' : 'AREA ADMIN'}
+            </span>
+            <span className="text-xs text-slate-300">
+              {districtName}, {stateName}
+            </span>
+          </div>
+          <h1 className="mt-2 text-2xl font-extrabold">
+            {partner.name || partner.fullName || 'PropSarthi Partner'} Workspace
+          </h1>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowAddLead(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#F5B800] px-4 py-2 text-xs font-bold text-[#0B2559] hover:bg-[#E0A800]"
+          >
+            <Plus className="h-4 w-4" />
+            Add Lead
+          </button>
+          <Link
+            to={roleView === 'channel_partner' ? '/channel-partner/profile' : '/area-admin/profile'}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-4 py-2 text-xs font-semibold text-white hover:bg-white/20"
+          >
+            <CreditCard className="h-4 w-4" />
+            Profile &amp; I-Card
+          </Link>
+          <button
+            type="button"
+            onClick={loadPartnerData}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/20"
+          >
+            <RefreshCw className={`h-4 w-4 ${fetchingData ? 'animate-spin' : ''}`} />
+          </button>
+        </div>
+      </div>
+
+      {/* HOME TAB */}
+      {activeSection === 'home' && (
+        <>
+          <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {[
+              { label: 'Total Inquiries', value: kpis.totalInquiries, color: 'text-[#0B2559]' },
+              { label: 'Total Leads', value: kpis.totalLeads, color: 'text-[#0B2559]' },
+              { label: 'Total Properties', value: kpis.totalProperties, color: 'text-[#0B2559]' },
+              { label: 'Pending Approvals', value: kpis.pendingApprovals, color: 'text-amber-600' },
+            ].map((k) => (
+              <div
+                key={k.label}
+                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+              >
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  {k.label}
+                </p>
+                <p className={`mt-1 text-3xl font-extrabold ${k.color}`}>{k.value}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* Integrated CRM Pipeline Health */}
+          <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="flex items-center gap-2 text-lg font-bold text-[#0B2559]">
+                <TrendingUp className="h-5 w-5 text-[#F5B800]" />
+                CRM Pipeline Health
+              </h2>
+              <button
+                type="button"
+                onClick={() =>
+                  navigate(
+                    roleView === 'channel_partner' ? '/channel-partner/leads' : '/area-admin/leads'
+                  )
+                }
+                className="text-xs font-bold text-[#0B2559] hover:underline"
+              >
+                Open Full Lead Pipeline →
+              </button>
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[
+                { label: 'New / Unassigned', value: unassignedLeads.length, color: 'bg-amber-50 text-amber-800' },
+                { label: 'Hot Leads', value: kpis.hot, color: 'bg-rose-50 text-rose-700' },
+                { label: 'Warm Leads', value: kpis.warm, color: 'bg-orange-50 text-orange-700' },
+                { label: 'Closed / Visits', value: kpis.closedVisits, color: 'bg-emerald-50 text-emerald-700' },
+              ].map((p) => (
+                <div key={p.label} className={`rounded-xl p-4 ${p.color}`}>
+                  <p className="text-xs font-semibold">{p.label}</p>
+                  <p className="mt-1 text-2xl font-extrabold">{p.value}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-6 space-y-3">
+              <h3 className="text-sm font-bold text-[#0B2559]">Recent Incoming Inquiries</h3>
+              {(unassignedLeads.length ? unassignedLeads : leads).slice(0, 5).map(renderLeadCard)}
+            </div>
+          </section>
+        </>
+      )}
+
+      {/* LEADS TAB */}
+      {activeSection === 'leads' && (
+        <section className="mt-8">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <h2 className="flex items-center gap-2 text-lg font-bold text-[#0B2559]">
+              <Users className="h-5 w-5 text-[#F5B800]" />
+              Lead Pipeline &amp; Inquiries
+            </h2>
+            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
+              <Search className="h-4 w-4 text-slate-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search name, phone, property..."
+                className="w-56 bg-transparent text-xs outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap gap-2">
+            {STATUS_TABS.map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setLeadTab(tab)}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  leadTab === tab
+                    ? 'bg-[#0B2559] text-white'
+                    : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-4 space-y-3">
+            {filteredLeads.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
+                No leads found in &ldquo;{leadTab}&rdquo; pipeline.
+              </div>
+            ) : (
+              filteredLeads.map(renderLeadCard)
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* LISTING TAB (Area Admin) */}
+      {activeSection === 'listing' && (
+        <section className="mt-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="flex items-center gap-2 text-lg font-bold text-[#0B2559]">
+              <ClipboardList className="h-5 w-5 text-[#F5B800]" />
+              Property Listing Management
+            </h2>
+            <button
+              type="button"
+              onClick={() => setShowAddListing(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B2559] px-4 py-2 text-xs font-bold text-white hover:bg-[#15367A]"
+            >
+              <Plus className="h-4 w-4" />
+              Add New Listing
+            </button>
+          </div>
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            {['All Listings', 'Pending Approval', 'Approved', 'Rejected'].map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setListingTab(t)}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  listingTab === t
+                    ? 'bg-[#0B2559] text-white'
+                    : 'bg-white text-slate-600 ring-1 ring-slate-200'
+                }`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-4 space-y-3">
+            {filteredListings.map((p) => (
+              <div
+                key={p.id}
+                className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center"
+              >
+                <div>
+                  <h3 className="font-bold text-[#0B2559]">{p.title}</h3>
+                  <p className="text-xs text-slate-500">
+                    {p.location} • <span className="font-bold text-[#0B2559]">{p.formattedPrice}</span>
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleListingApproval(p.id, 'Approved')}
+                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-100"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Approve
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleListingApproval(p.id, 'Rejected')}
+                    className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100"
+                  >
+                    <XCircle className="h-3.5 w-3.5" />
+                    Reject
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* PROPERTIES TAB */}
+      {activeSection === 'properties' && (
+        <section className="mt-8">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <h2 className="flex items-center gap-2 text-lg font-bold text-[#0B2559]">
+              <Building2 className="h-5 w-5 text-[#F5B800]" />
+              Complete Property Catalog ({filteredProperties.length})
+            </h2>
+            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
+              <Search className="h-4 w-4 text-slate-400" />
+              <input
+                type="text"
+                value={propSearch}
+                onChange={(e) => setPropSearch(e.target.value)}
+                placeholder="Search properties..."
+                className="w-56 bg-transparent text-xs outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredProperties.map((p) => (
+              <PropertyCard key={p.id} property={p} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Add Lead Modal */}
+      {showAddLead && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
+          <form
+            onSubmit={handleCreateLead}
+            className="relative w-full max-w-md space-y-3 rounded-2xl bg-white p-6 shadow-2xl"
+          >
+            <button
+              type="button"
+              onClick={() => setShowAddLead(false)}
+              className="absolute right-4 top-4 text-slate-400 hover:text-slate-600"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <h3 className="text-lg font-bold text-[#0B2559]">Add New Lead</h3>
+            <input
+              required
+              type="text"
+              placeholder="Customer Name"
+              value={newLead.customerName}
+              onChange={(e) => setNewLead({ ...newLead, customerName: e.target.value })}
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
+            />
+            <input
+              required
+              type="tel"
+              placeholder="Mobile Number (+91)"
+              value={newLead.mobileNo}
+              onChange={(e) => setNewLead({ ...newLead, mobileNo: e.target.value })}
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
+            />
+            <input
+              type="email"
+              placeholder="Email (optional)"
+              value={newLead.email}
+              onChange={(e) => setNewLead({ ...newLead, email: e.target.value })}
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
+            />
+            <input
+              type="text"
+              placeholder="Property / Project Interested"
+              value={newLead.propertyTitle}
+              onChange={(e) => setNewLead({ ...newLead, propertyTitle: e.target.value })}
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                placeholder="Budget (e.g. 50 L)"
+                value={newLead.budget}
+                onChange={(e) => setNewLead({ ...newLead, budget: e.target.value })}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
+              />
+              <select
+                value={newLead.status}
+                onChange={(e) => setNewLead({ ...newLead, status: e.target.value })}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
+              >
+                {['Hot', 'Warm', 'Cold', 'Site Visit'].map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <textarea
+              rows={2}
+              placeholder="Notes"
+              value={newLead.notes}
+              onChange={(e) => setNewLead({ ...newLead, notes: e.target.value })}
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
+            />
+            <button
+              type="submit"
+              className="w-full rounded-xl bg-[#0B2559] py-2.5 text-sm font-bold text-white"
+            >
+              Save Lead
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Add Listing Modal */}
+      {showAddListing && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
+          <form
+            onSubmit={handleCreateListing}
+            className="relative w-full max-w-md space-y-3 rounded-2xl bg-white p-6 shadow-2xl"
+          >
+            <button
+              type="button"
+              onClick={() => setShowAddListing(false)}
+              className="absolute right-4 top-4 text-slate-400 hover:text-slate-600"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <h3 className="text-lg font-bold text-[#0B2559]">Add New Property Listing</h3>
+            <input
+              required
+              type="text"
+              placeholder="Project / Property Title"
+              value={newListing.title}
+              onChange={(e) => setNewListing({ ...newListing, title: e.target.value })}
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={newListing.propertyType}
+                onChange={(e) => setNewListing({ ...newListing, propertyType: e.target.value })}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
+              >
+                {['Apartment', 'Plot', 'Villa', 'Commercial'].map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+              <input
+                required
+                type="text"
+                placeholder="Price (e.g. 4500000)"
+                value={newListing.price}
+                onChange={(e) => setNewListing({ ...newListing, price: e.target.value })}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
+              />
+            </div>
+            <input
+              required
+              type="text"
+              placeholder="Location / Locality"
+              value={newListing.location}
+              onChange={(e) => setNewListing({ ...newListing, location: e.target.value })}
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
+            />
+            <button
+              type="submit"
+              className="w-full rounded-xl bg-[#0B2559] py-2.5 text-sm font-bold text-white"
+            >
+              Publish Listing
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Add Note Modal */}
+      {noteModalLead && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
+          <form
+            onSubmit={handleSaveNote}
+            className="relative w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-2xl"
+          >
+            <button
+              type="button"
+              onClick={() => setNoteModalLead(null)}
+              className="absolute right-4 top-4 text-slate-400 hover:text-slate-600"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <h3 className="text-lg font-bold text-[#0B2559]">Add Follow-up Note</h3>
+            <textarea
+              required
+              rows={3}
+              placeholder="Enter call summary or site visit notes..."
+              value={noteText}
+              onChange={(e) => setNoteText(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
+            />
+            <button
+              type="submit"
+              className="w-full rounded-xl bg-[#0B2559] py-2.5 text-sm font-bold text-white"
+            >
+              Save Note
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

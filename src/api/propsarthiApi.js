@@ -1,0 +1,399 @@
+import axios from 'axios';
+
+export const REMOTE_BASE_URL = 'https://api.propsarthi.in/PropSarthiProject';
+export const BASE_URL = import.meta.env.DEV ? '/PropSarthiProject' : REMOTE_BASE_URL;
+export const API_BASE_URL = `${BASE_URL}/api`;
+export const CUSTOMER_BASE_URL = `${API_BASE_URL}/Customer`;
+export const PROPERTY_SITE_BASE_URL = `${API_BASE_URL}/propertieSite`;
+export const IMAGE_BASE_URL = `${REMOTE_BASE_URL}/images`;
+export const AREA_ADMIN_BASE_URL = `${API_BASE_URL}/AreaAdmin`;
+export const CHANNEL_PARTNER_BASE_URL = `${API_BASE_URL}/AgentUser`;
+export const LEADS_BASE_URL = `${API_BASE_URL}/Leads`;
+
+const apiClient = axios.create({
+  baseURL: API_BASE_URL,
+  timeout: 20000,
+  headers: {
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+  },
+});
+
+export function formatInrPriceDisplay(raw) {
+  if (raw === null || raw === undefined) return '';
+  const str = String(raw).trim();
+  if (!str || str.toLowerCase() === 'null' || str === '0' || str === '0.0') {
+    return '';
+  }
+  const numericOnly = Number(str.replace(/,/g, ''));
+  if (!Number.isNaN(numericOnly) && Number.isFinite(numericOnly)) {
+    if (numericOnly <= 0) return '';
+    if (numericOnly >= 10000000) {
+      const cr = numericOnly / 10000000;
+      return `₹${cr % 1 === 0 ? cr.toFixed(0) : cr.toFixed(2)} Cr`;
+    }
+    if (numericOnly >= 100000) {
+      const l = numericOnly / 100000;
+      return `₹${l % 1 === 0 ? l.toFixed(0) : l.toFixed(2)} L`;
+    }
+    return `₹${numericOnly.toFixed(0)}`;
+  }
+  return str.startsWith('₹') ? str : `₹${str}`;
+}
+
+export function resolveFormattedPropertyPrice(json = {}) {
+  const keys = [
+    'price',
+    'expectedPrice',
+    'propertyValue',
+    'startingPrice',
+    'priceRange',
+    'rentPerMonth',
+    'monthlyRent',
+    'budget',
+    'cost',
+  ];
+  for (const k of keys) {
+    const formatted = formatInrPriceDisplay(json[k]);
+    if (formatted) return formatted;
+  }
+  const minF = formatInrPriceDisplay(json.minPrice);
+  const maxF = formatInrPriceDisplay(json.maxPrice);
+  if (minF && maxF) return `${minF} - ${maxF}`;
+  if (minF) return minF;
+  if (maxF) return maxF;
+  return 'Price on Request';
+}
+
+export function buildImageUrl(rawPath, customBasePath = IMAGE_BASE_URL) {
+  if (!rawPath) return '';
+  const trimmed = String(rawPath).trim();
+  if (!trimmed || trimmed.toLowerCase() === 'null') return '';
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return trimmed;
+  }
+  const base = (customBasePath || IMAGE_BASE_URL).trim().replace(/\/+$/, '');
+  const path = trimmed.replace(/^\/+/, '');
+  return `${base}/${path}`;
+}
+
+export function parsePropertyPhotos(rawPhotos) {
+  if (!rawPhotos) return [];
+  let decoded = rawPhotos;
+  if (typeof rawPhotos === 'string') {
+    const trimmed = rawPhotos.trim();
+    if (trimmed.startsWith('[')) {
+      try {
+        decoded = JSON.parse(trimmed);
+      } catch {
+        decoded = rawPhotos;
+      }
+    }
+  }
+  const list = Array.isArray(decoded) ? decoded : [decoded];
+  return list
+    .flatMap((val) => String(val ?? '').split(','))
+    .map((val) => val.trim().replace(/^["']+|["']+$/g, '').trim())
+    .filter((val) => val && val.toLowerCase() !== 'null')
+    .map((val) => buildImageUrl(val));
+}
+
+export function normalizeProperty(raw = {}) {
+  const photos = parsePropertyPhotos(raw.photos || raw.imageUrl || raw.images);
+  const id = String(
+    raw.propertyId ?? raw.id ?? raw.pId ?? raw.property_id ?? Math.random().toString(36).slice(2)
+  );
+  return {
+    ...raw,
+    id,
+    propertyId: id,
+    title: raw.title || raw.propertyName || 'Untitled Property',
+    propertyType: raw.propertyType || 'Residential',
+    location: raw.location || raw.area || raw.districtName || raw.district || 'Nagpur',
+    stateName: raw.stateName || raw.state || 'Maharashtra',
+    districtName: raw.districtName || raw.district || 'Nagpur',
+    formattedPrice: resolveFormattedPropertyPrice(raw),
+    bhk:
+      raw.bhkConfiguration || raw.bhk || raw.noOfBedrooms
+        ? `${raw.bhkConfiguration || raw.bhk || raw.noOfBedrooms}`
+        : '',
+    areaText: raw.superBuiltupArea || raw.builtupArea || raw.carpetArea || raw.area || '',
+    status: raw.constructionStatus || raw.status || (raw.isActive === 'Y' ? 'Available' : 'Listed'),
+    photos,
+    coverImage: photos[0] || '',
+  };
+}
+
+function extractPropertiesFromResponse(payload) {
+  const data = payload?.data ?? payload;
+  const seen = new Set();
+  const result = [];
+
+  const pushItem = (item) => {
+    if (!item || typeof item !== 'object') return;
+    const norm = normalizeProperty(item);
+    if (!seen.has(norm.id)) {
+      seen.add(norm.id);
+      result.push(norm);
+    }
+  };
+
+  if (Array.isArray(data)) {
+    data.forEach(pushItem);
+  } else if (data && typeof data === 'object') {
+    if (data.title || data.propertyName || data.propertyId || data.id) {
+      pushItem(data);
+    } else {
+      Object.entries(data).forEach(([key, value]) => {
+        if (key === 'distinctAreas') return;
+        if (Array.isArray(value)) {
+          value.forEach(pushItem);
+        }
+      });
+    }
+  }
+  return result;
+}
+
+// ==========================================
+// 1. PROPERTIES & DASHBOARD
+// ==========================================
+
+export async function fetchDashboardProperties({
+  stateName = 'Maharashtra',
+  districtName = 'Nagpur',
+  isActiveStatus = 'Y',
+} = {}) {
+  const res = await apiClient.get('/propertieSite/GetpropertyByStatusStateAndDistrictForDashboard', {
+    params: { isActiveStatus, stateName, districtName },
+    timeout: 25000,
+  });
+  return {
+    status: Boolean(res.data?.status ?? true),
+    message: res.data?.message || '',
+    properties: extractPropertiesFromResponse(res.data),
+    distinctAreas: Array.isArray(res.data?.data?.distinctAreas) ? res.data.data.distinctAreas : [],
+  };
+}
+
+export async function fetchAllStates() {
+  const res = await apiClient.get('/propertieSite/getAllStatesFromPropertySite');
+  const data = res.data?.data ?? res.data;
+  return Array.isArray(data) ? data : [];
+}
+
+export async function fetchBanners() {
+  const res = await apiClient.get('/Banner/getAllBannerImages');
+  const data = res.data?.data ?? res.data;
+  return Array.isArray(data) ? data : [];
+}
+
+export async function fetchPropertiesByAreaAdmin(areaAdminId) {
+  const res = await apiClient.get(`/propertieSite/getPropertiesByAreaAdmin/${areaAdminId}`);
+  return extractPropertiesFromResponse(res.data);
+}
+
+export async function fetchAllProperties() {
+  const res = await apiClient.get('/propertieSite/AllProperties', { timeout: 25000 });
+  return extractPropertiesFromResponse(res.data);
+}
+
+export async function fetchAreaAdminInquiryCount(pamId) {
+  const res = await apiClient.get(`/Customer/countInquiriesByAreaAdmin/${pamId}`);
+  return Number(res.data?.count ?? res.data?.data ?? res.data ?? 0) || 0;
+}
+
+export async function createPropertyListing(pamId, payload) {
+  const res = await apiClient.post(`/propertieSite/createPropertieSite/${pamId}`, payload);
+  return res.data;
+}
+
+export async function updatePropertyListingStatus(propertyId, status) {
+  const res = await apiClient.put(
+    `/propertieSite/updatePropertyStatus/${propertyId}/${encodeURIComponent(status)}`
+  );
+  return res.data;
+}
+
+// ==========================================
+// 2. INQUIRY & FAVORITES
+// ==========================================
+
+export async function createInquiry(customerId, propertyId, inquiryData) {
+  const cId = customerId || '0';
+  const res = await apiClient.post(`/Customer/createInquiry/${cId}/${propertyId}`, inquiryData);
+  return res.data;
+}
+
+export async function fetchCustomerInquiries(customerId) {
+  const res = await apiClient.get(`/Customer/getInquiriesByCustomerId/${customerId}`);
+  const data = res.data?.data ?? res.data;
+  return Array.isArray(data) ? data : [];
+}
+
+export async function getCustomerFavorites(customerId) {
+  const res = await apiClient.get(`/Customer/${customerId}/favorites`);
+  const data = res.data?.favorites ?? res.data?.data ?? res.data;
+  if (!Array.isArray(data)) return [];
+  return data
+    .map((item) => {
+      if (typeof item === 'object' && item !== null) {
+        return String(item.id ?? item.propertyId ?? item.pId ?? item.property_id ?? '');
+      }
+      return String(item ?? '');
+    })
+    .filter(Boolean);
+}
+
+export async function addToFavorites(customerId, propertyId) {
+  const res = await apiClient.post(`/Customer/${customerId}/favorites/${propertyId}`, {
+    customerId,
+    propertyId,
+  });
+  return res.data;
+}
+
+export async function removeFromFavorites(customerId, propertyId) {
+  const res = await apiClient.delete(`/Customer/${customerId}/favorites/${propertyId}`);
+  return res.data;
+}
+
+// ==========================================
+// 3. CUSTOMER AUTH, REGISTRATION & PROFILE
+// ==========================================
+
+export async function sendCustomerOtp(mobileNo) {
+  const res = await apiClient.post('/Customer/SendOTP', null, {
+    params: { MobileNo: mobileNo },
+  });
+  return res.data;
+}
+
+export async function verifyCustomerOtpAndLogin(mobileNo, otp) {
+  const res = await apiClient.post('/Customer/VerifyOTPandLogin', null, {
+    params: { MobileNo: mobileNo, otp },
+  });
+  return res.data;
+}
+
+export async function sendCustomerRegOtp(mobileNo) {
+  const res = await apiClient.get('/Customer/sendOtpForRegistration', {
+    params: { MobileNo: mobileNo },
+  });
+  return res.data;
+}
+
+export async function verifyCustomerRegOtp(mobileNo, otp) {
+  const res = await apiClient.post('/Customer/verifyOtpForRegistration', null, {
+    params: { MobileNo: mobileNo, otp },
+  });
+  return res.data;
+}
+
+export async function registerCustomer(payload) {
+  const res = await apiClient.post('/Customer/register', payload);
+  return res.data;
+}
+
+export async function updateCustomerProfile(cId, payload) {
+  const res = await apiClient.put(`/Customer/UpdateCustomer/${cId}`, payload);
+  return res.data;
+}
+
+// ==========================================
+// 4. PARTNER (AREA ADMIN & CHANNEL PARTNER) AUTH & REGISTRATION
+// ==========================================
+
+export async function sendPartnerOtp(mobileNo, role = 'area_admin') {
+  const prefix = role === 'channel_partner' ? '/AgentUser' : '/AreaAdmin';
+  const res = await apiClient.post(`${prefix}/SendOTP`, null, {
+    params: { MobileNo: mobileNo },
+  });
+  return res.data;
+}
+
+export async function verifyPartnerOtpAndLogin(mobileNo, otp, role = 'area_admin') {
+  const prefix = role === 'channel_partner' ? '/AgentUser' : '/AreaAdmin';
+  const res = await apiClient.post(`${prefix}/VerifyOTPandLogin`, null, {
+    params: { MobileNo: mobileNo, otp },
+  });
+  return res.data;
+}
+
+export async function registerPartner(payload, role = 'area_admin') {
+  const prefix = role === 'channel_partner' ? '/AgentUser' : '/AreaAdmin';
+  const res = await apiClient.post(`${prefix}/register`, payload);
+  return res.data;
+}
+
+export async function fetchAreaAdminById(id) {
+  const res = await apiClient.get(`/AreaAdmin/GetById/${id}`);
+  return res.data?.data ?? res.data;
+}
+
+export async function fetchChannelPartnerById(cpId) {
+  const res = await apiClient.get(`/AgentUser/GetById/${cpId}`);
+  return res.data?.data ?? res.data;
+}
+
+// ==========================================
+// 5. PARTNER & AREA ADMIN CRM LEADS
+// ==========================================
+
+export async function fetchPartnerOwnLeads(partnerId, role = 'area_admin') {
+  if (role === 'channel_partner') {
+    const res = await apiClient.get('/Leads/getOwnLeadByAgent', {
+      params: { cpId: partnerId },
+    });
+    const data = res.data?.data ?? res.data?.leads ?? res.data;
+    return Array.isArray(data) ? data : [];
+  }
+  const res = await apiClient.get('/Leads/getOwnLeadByAreaAdmin', {
+    params: { amId: partnerId },
+  });
+  const data = res.data?.data ?? res.data?.leads ?? res.data?.result ?? res.data;
+  return Array.isArray(data) ? data : [];
+}
+
+export async function fetchPartnerLeadsByStatus(partnerId, status, role = 'area_admin') {
+  const endpoint =
+    role === 'channel_partner'
+      ? `/Leads/getLeadsByAgentCpIdAndStatus/${partnerId}/${status}`
+      : `/Leads/getLeadsByAssingByAndStatus/${partnerId}/${status}`;
+  const res = await apiClient.get(endpoint);
+  const data = res.data?.data ?? res.data;
+  return Array.isArray(data) ? data : [];
+}
+
+export async function fetchUnassignedDistrictInquiries(
+  stateName = 'Maharashtra',
+  districtName = 'Nagpur',
+  leadFlag = false
+) {
+  const res = await apiClient.get(
+    `/Customer/getInquiriesByStateDistrict/${encodeURIComponent(stateName)}/${encodeURIComponent(districtName)}`,
+    { params: { leadFlag } }
+  );
+  const data = res.data?.data ?? res.data;
+  return Array.isArray(data) ? data : [];
+}
+
+export async function createPartnerLead(payload) {
+  const res = await apiClient.post('/Leads/createLead', payload);
+  return res.data;
+}
+
+export async function updateLeadStatus(leadId, status) {
+  const res = await apiClient.put(`/Leads/updateLeadStatus/${leadId}/${encodeURIComponent(status)}`);
+  return res.data;
+}
+
+export async function addLeadNote(leadId, note, addedBy) {
+  const res = await apiClient.post('/Leads/addNote', { leadId, note, addedBy });
+  return res.data;
+}
+
+export async function assignLeadToPartner(leadId, cpId) {
+  const res = await apiClient.put(`/Leads/assignLead/${leadId}/${cpId}`);
+  return res.data;
+}

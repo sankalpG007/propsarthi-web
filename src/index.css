@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy: #0B2559;
+  --color-navy-dark: #07193D;
+  --color-navy-light: #15367A;
+  --color-gold: #F5B800;
+  --color-gold-hover: #E0A800;
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: #F8FAFC;
+  color: #0F172A;
+}
+
+@theme {
+  --color-navy: #0B2559;
+  --color-navy-dark: #07193D;
+  --color-navy-light: #15367A;
+  --color-gold: #F5B800;
+  --color-gold-hover: #E0A800;
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: #F8FAFC;
+  color: #0F172A;
+}
