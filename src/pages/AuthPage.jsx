@@ -140,14 +140,14 @@ export default function AuthPage() {
         setMode('login');
       } else {
         const baseFields = {
-          name: regForm.name,
-          email: regForm.email,
-          mobile: regForm.mobileNo,
-          mobileAlt: '',
-          password: regForm.mobileNo,
-          area: regForm.agencyName || regForm.districtName,
-          stateName: regForm.stateName,
-          districtName: regForm.districtName,
+          name: regForm.name.trim(),
+          email: regForm.email.trim(),
+          mobile: regForm.mobileNo.trim(),
+          mobileAlt: regForm.mobileNo.trim(),
+          password: regForm.mobileNo.trim(),
+          area: (regForm.agencyName || regForm.districtName || 'Nagpur').trim(),
+          stateName: regForm.stateName || 'Maharashtra',
+          districtName: regForm.districtName || 'Nagpur',
           industryFocus: 'Real Estate',
           propertyFocus: 'Residential',
         };

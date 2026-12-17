@@ -9,6 +9,7 @@ import CustomerFavoritesPage from './pages/CustomerFavoritesPage';
 import PartnerDashboardPage from './pages/PartnerDashboardPage';
 import AuthPage from './pages/AuthPage';
 import ProfilePage from './pages/ProfilePage';
+import PrivacyPolicyPage from './pages/PrivacyPolicyPage';
 
 export default function App() {
   return (
@@ -44,7 +45,8 @@ export default function App() {
           <Route path="/channel-partner/properties" element={<PartnerDashboardPage forcedRole="channel_partner" />} />
           <Route path="/channel-partner/profile" element={<ProfilePage />} />
 
-          {/* Legacy fallbacks */}
+          {/* Legacy fallbacks & Privacy Policy */}
+          <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/partner" element={<PartnerDashboardPage />} />
         </Routes>
