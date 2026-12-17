@@ -324,13 +324,11 @@ export async function registerPartner(payload, role = 'area_admin') {
   const prefix = role === 'channel_partner' ? '/AgentUser' : '/AreaAdmin';
   const formData = new FormData();
   Object.entries(payload || {}).forEach(([k, v]) => {
-    if (v !== undefined && v !== null && v !== '') {
+    if (v !== undefined && v !== null) {
       formData.append(k, String(v));
     }
   });
-  const res = await apiClient.post(`${prefix}/SignUp`, formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
+  const res = await apiClient.post(`${prefix}/SignUp`, formData);
   return res.data;
 }
 

@@ -129,42 +129,34 @@ export default function AuthPage() {
       if (portal === 'customer') {
         const res = await registerCustomer({
           name: regForm.name,
-          customerName: regForm.name,
           mobileNo: regForm.mobileNo,
-          mobile: regForm.mobileNo,
           email: regForm.email,
-          emailId: regForm.email,
           stateName: regForm.stateName,
-          state: regForm.stateName,
           districtName: regForm.districtName,
-          district: regForm.districtName,
           city: regForm.city,
-          isActive: 'Y',
         });
         setSuccessMsg(res?.message || 'Customer registered! You can now sign in with OTP.');
         setPhone(regForm.mobileNo);
         setMode('login');
       } else {
-        const res = await registerPartner(
-          {
-            name: regForm.name,
-            fullName: regForm.name,
-            mobileNo: regForm.mobileNo,
-            mobile: regForm.mobileNo,
-            email: regForm.email,
-            emailId: regForm.email,
-            agencyName: regForm.agencyName,
-            reraNumber: regForm.reraNumber,
-            stateName: regForm.stateName,
-            state: regForm.stateName,
-            districtName: regForm.districtName,
-            district: regForm.districtName,
-            pinCode: regForm.pinCode,
-            role: partnerRole === 'channel_partner' ? 'Agent' : 'AreaAdmin',
-            isActive: 'Y',
-          },
-          partnerRole
-        );
+        const baseFields = {
+          name: regForm.name,
+          email: regForm.email,
+          mobile: regForm.mobileNo,
+          mobileAlt: '',
+          password: regForm.mobileNo,
+          area: regForm.agencyName || regForm.districtName,
+          stateName: regForm.stateName,
+          districtName: regForm.districtName,
+          industryFocus: 'Real Estate',
+          propertyFocus: 'Residential',
+        };
+        const partnerPayload =
+          partnerRole === 'channel_partner'
+            ? { ...baseFields, subArea: regForm.pinCode || regForm.districtName }
+            : baseFields;
+
+        const res = await registerPartner(partnerPayload, partnerRole);
         setSuccessMsg(res?.message || 'Partner registration submitted! Sign in with OTP.');
         setPhone(regForm.mobileNo);
         setMode('login');
