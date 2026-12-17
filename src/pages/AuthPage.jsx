@@ -128,12 +128,10 @@ export default function AuthPage() {
     try {
       if (portal === 'customer') {
         const res = await registerCustomer({
-          name: regForm.name,
-          mobileNo: regForm.mobileNo,
-          email: regForm.email,
-          stateName: regForm.stateName,
-          districtName: regForm.districtName,
-          city: regForm.city,
+          name: regForm.name.trim(),
+          adrs: regForm.city.trim(),
+          email: regForm.email.trim(),
+          mobile: regForm.mobileNo.trim(),
         });
         setSuccessMsg(res?.message || 'Customer registered! You can now sign in with OTP.');
         setPhone(regForm.mobileNo);
@@ -162,10 +160,13 @@ export default function AuthPage() {
         setMode('login');
       }
     } catch (err) {
+      console.error('Registration error:', err?.response?.status, err?.response?.data);
+      const data = err?.response?.data;
       const backendMsg =
-        err?.response?.data?.message ||
-        err?.response?.data?.error ||
-        (typeof err?.response?.data === 'string' ? err.response.data : '') ||
+        data?.message ||
+        data?.error ||
+        (typeof data === 'string' && data.trim() ? data : '') ||
+        (data && typeof data === 'object' ? JSON.stringify(data) : '') ||
         err?.message;
       setErrorMsg(backendMsg || 'Registration failed. Please check details.');
     } finally {

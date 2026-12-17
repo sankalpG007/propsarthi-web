@@ -290,8 +290,10 @@ export async function verifyCustomerRegOtp(mobileNo, otp) {
   return res.data;
 }
 
-export async function registerCustomer(payload) {
-  const res = await apiClient.post('/Customer/SignUp', payload);
+export async function registerCustomer({ name, adrs, email, mobile }) {
+  const res = await apiClient.post('/Customer/SignUp', null, {
+    params: { name, adrs, email, mobile },
+  });
   return res.data;
 }
 
