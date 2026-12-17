@@ -150,13 +150,21 @@ export default function PartnerDashboardPage({ forcedRole }) {
     }
   }, [partnerId, leadTab, roleView]);
 
+  const isValidLead = (l) => {
+    const name = String(l?.customerName || l?.name || '').trim();
+    const phone = String(l?.mobileNo || l?.phone || '').replace(/\D/g, '');
+    const isPlaceholderName = !name || name.toLowerCase() === 'prospect';
+    return !(isPlaceholderName && !phone);
+  };
+
   const filteredLeads = useMemo(() => {
-    const source =
+    const source = (
       leadTab === 'Unassigned Inquiries' || leadTab === 'New'
         ? unassignedLeads.length
           ? unassignedLeads
           : leads
-        : leads;
+        : leads
+    ).filter(isValidLead);
     const q = searchQuery.trim().toLowerCase();
     if (!q) return source;
     return source.filter(
@@ -505,7 +513,18 @@ export default function PartnerDashboardPage({ forcedRole }) {
 
             <div className="mt-6 space-y-3">
               <h3 className="text-sm font-bold text-[#0B2559]">Recent Incoming Inquiries</h3>
-              {(unassignedLeads.length ? unassignedLeads : leads).slice(0, 5).map(renderLeadCard)}
+              {(() => {
+                const recent = (unassignedLeads.length ? unassignedLeads : leads)
+                  .filter(isValidLead)
+                  .slice(0, 5);
+                return recent.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-xs text-slate-500">
+                    No incoming district inquiries yet.
+                  </div>
+                ) : (
+                  recent.map(renderLeadCard)
+                );
+              })()}
             </div>
           </section>
         </>

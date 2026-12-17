@@ -78,7 +78,24 @@ export default function PortalGatewayPage() {
           </button>
 
           {/* Partner Card */}
-          <div className="flex flex-col justify-between rounded-3xl border border-white/15 bg-white p-7 text-left text-slate-900 shadow-2xl">
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => {
+              if (!showPartnerRoles) setShowPartnerRoles(true);
+            }}
+            onKeyDown={(e) => {
+              if ((e.key === 'Enter' || e.key === ' ') && !showPartnerRoles) {
+                e.preventDefault();
+                setShowPartnerRoles(true);
+              }
+            }}
+            className={`flex flex-col justify-between rounded-3xl border border-white/15 bg-white p-7 text-left text-slate-900 shadow-2xl transition-all ${
+              !showPartnerRoles
+                ? 'cursor-pointer hover:-translate-y-1 hover:ring-4 hover:ring-[#F5B800]/60'
+                : ''
+            }`}
+          >
             <div>
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F5B800] text-[#0B2559]">
                 <Briefcase className="h-7 w-7" />
@@ -92,7 +109,10 @@ export default function PortalGatewayPage() {
             {!showPartnerRoles ? (
               <button
                 type="button"
-                onClick={() => setShowPartnerRoles(true)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowPartnerRoles(true);
+                }}
                 className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-[#0B2559] hover:text-[#15367A]"
               >
                 Select Partner Role
@@ -136,17 +156,6 @@ export default function PortalGatewayPage() {
               </div>
             )}
           </div>
-        </div>
-
-        {/* Subtle Watch Intro Footer */}
-        <div className="mt-10 text-center">
-          <button
-            type="button"
-            onClick={() => window.dispatchEvent(new Event('propsarthi:replay-intro'))}
-            className="text-xs font-semibold text-slate-300 underline decoration-white/30 underline-offset-4 transition hover:text-[#F5B800]"
-          >
-            Watch Intro Video
-          </button>
         </div>
       </div>
     </div>
