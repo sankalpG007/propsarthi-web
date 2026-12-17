@@ -150,11 +150,23 @@ export default function PartnerDashboardPage({ forcedRole }) {
     }
   }, [partnerId, leadTab, roleView]);
 
+  const normalizeLead = (l = {}) => {
+    const name = String(
+      l.customerName || l.name || l.fullName || l.clientName || l.userName || l.customer?.name || ''
+    ).trim();
+    const phone = String(
+      l.mobile || l.mobileNo || l.phone || l.contactNo || l.phoneNumber || l.customer?.mobile || ''
+    ).replace(/\D/g, '');
+    const propertyTitle = String(
+      l.propertyTitle || l.propertyName || l.property?.title || l.location || (l.propertyId ? `Property #${l.propertyId}` : 'District Inquiry')
+    ).trim();
+    return { ...l, _name: name, _phone: phone, _propertyTitle: propertyTitle };
+  };
+
   const isValidLead = (l) => {
-    const name = String(l?.customerName || l?.name || '').trim();
-    const phone = String(l?.mobileNo || l?.phone || '').replace(/\D/g, '');
-    const isPlaceholderName = !name || name.toLowerCase() === 'prospect';
-    return !(isPlaceholderName && !phone);
+    const norm = normalizeLead(l);
+    const isPlaceholderName = !norm._name || norm._name.toLowerCase() === 'prospect';
+    return !(isPlaceholderName && !norm._phone);
   };
 
   const filteredLeads = useMemo(() => {
@@ -322,9 +334,10 @@ export default function PartnerDashboardPage({ forcedRole }) {
     }
   };
 
-  const renderLeadCard = (lead, idx) => {
-    const leadId = lead.id || lead.leadId || idx;
-    const phone = (lead.mobileNo || lead.phone || '').replace(/\D/g, '');
+  const renderLeadCard = (rawLead, idx) => {
+    const lead = normalizeLead(rawLead);
+    const leadId = lead.id || lead.leadId || lead.inquiryId || idx;
+    const phone = lead._phone;
     return (
       <div
         key={leadId}
@@ -333,14 +346,14 @@ export default function PartnerDashboardPage({ forcedRole }) {
         <div>
           <div className="flex items-center gap-2">
             <h3 className="font-bold text-[#0B2559]">
-              {lead.customerName || lead.name || 'Prospect'}
+              {lead._name || 'Customer Inquiry'}
             </h3>
             <span className="rounded-full bg-[#F5B800]/20 px-2.5 py-0.5 text-[11px] font-bold text-[#0B2559]">
               {lead.status || leadTab}
             </span>
           </div>
           <p className="mt-0.5 text-xs text-slate-500">
-            +91 {phone || 'N/A'} • {lead.propertyTitle || lead.location || 'District Inquiry'}
+            +91 {phone || 'N/A'} • {lead._propertyTitle}
           </p>
         </div>
 

@@ -131,10 +131,15 @@ export default function AuthPage() {
           name: regForm.name,
           customerName: regForm.name,
           mobileNo: regForm.mobileNo,
+          mobile: regForm.mobileNo,
           email: regForm.email,
+          emailId: regForm.email,
           stateName: regForm.stateName,
+          state: regForm.stateName,
           districtName: regForm.districtName,
+          district: regForm.districtName,
           city: regForm.city,
+          isActive: 'Y',
         });
         setSuccessMsg(res?.message || 'Customer registered! You can now sign in with OTP.');
         setPhone(regForm.mobileNo);
@@ -145,12 +150,18 @@ export default function AuthPage() {
             name: regForm.name,
             fullName: regForm.name,
             mobileNo: regForm.mobileNo,
+            mobile: regForm.mobileNo,
             email: regForm.email,
+            emailId: regForm.email,
             agencyName: regForm.agencyName,
             reraNumber: regForm.reraNumber,
             stateName: regForm.stateName,
+            state: regForm.stateName,
             districtName: regForm.districtName,
+            district: regForm.districtName,
             pinCode: regForm.pinCode,
+            role: partnerRole === 'channel_partner' ? 'Agent' : 'AreaAdmin',
+            isActive: 'Y',
           },
           partnerRole
         );
@@ -159,7 +170,12 @@ export default function AuthPage() {
         setMode('login');
       }
     } catch (err) {
-      setErrorMsg(err?.response?.data?.message || 'Registration failed. Please check details.');
+      const backendMsg =
+        err?.response?.data?.message ||
+        err?.response?.data?.error ||
+        (typeof err?.response?.data === 'string' ? err.response.data : '') ||
+        err?.message;
+      setErrorMsg(backendMsg || 'Registration failed. Please check details.');
     } finally {
       setLoading(false);
     }
