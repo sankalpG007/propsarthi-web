@@ -291,7 +291,7 @@ export async function verifyCustomerRegOtp(mobileNo, otp) {
 }
 
 export async function registerCustomer(payload) {
-  const res = await apiClient.post('/Customer/register', payload);
+  const res = await apiClient.post('/Customer/SignUp', payload);
   return res.data;
 }
 
@@ -322,7 +322,15 @@ export async function verifyPartnerOtpAndLogin(mobileNo, otp, role = 'area_admin
 
 export async function registerPartner(payload, role = 'area_admin') {
   const prefix = role === 'channel_partner' ? '/AgentUser' : '/AreaAdmin';
-  const res = await apiClient.post(`${prefix}/register`, payload);
+  const formData = new FormData();
+  Object.entries(payload || {}).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== '') {
+      formData.append(k, String(v));
+    }
+  });
+  const res = await apiClient.post(`${prefix}/SignUp`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
   return res.data;
 }
 
