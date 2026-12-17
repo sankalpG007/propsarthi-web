@@ -346,7 +346,10 @@ export async function registerPartner(payload, role = 'area_admin') {
     formData.append('reraCertificationPhoto', emptyPng, 'rera.png');
   if (!formData.has('photo')) formData.append('photo', emptyPng, 'photo.png');
 
-  const res = await apiClient.post(`${prefix}/SignUp`, formData);
+  const res = await axios.post(`${API_BASE_URL}${prefix}/SignUp`, formData, {
+    timeout: 20000,
+    headers: { Accept: 'application/json' },
+  });
   return res.data;
 }
 
