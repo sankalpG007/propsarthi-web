@@ -22,6 +22,7 @@ import {
 } from '../api/propsarthiApi';
 import { INDIA_LOCATIONS } from '../data/locations';
 import PropertyCard from '../components/PropertyCard';
+import propertyBgVideo from '../assets/property_bg.mp4';
 
 export default function HomePage() {
   const [stateName, setStateName] = useState('Maharashtra');
@@ -149,8 +150,18 @@ export default function HomePage() {
   return (
     <div className="min-h-screen bg-slate-50 pb-16">
       {/* Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-[#0B2559] via-[#0F2F70] to-[#15367A] text-white">
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
+      <section className="relative overflow-hidden bg-[#0B2559] text-white">
+        <video
+          src={propertyBgVideo}
+          autoPlay
+          loop
+          muted
+          playsInline
+          preload="auto"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0B2559]/75 via-[#0B2559]/55 to-[#0B2559]/85" />
+        <div className="relative z-10 mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
           <div className="max-w-3xl">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5B800]/20 px-3 py-1 text-xs font-semibold text-[#F5B800]">
               <Sparkles className="h-3.5 w-3.5" />

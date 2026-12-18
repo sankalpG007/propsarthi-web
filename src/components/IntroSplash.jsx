@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Volume2, VolumeX, SkipForward } from 'lucide-react';
+import { SkipForward } from 'lucide-react';
 import introVideo from '../assets/app_intro.mp4';
 import logoMark from '../assets/propsarthi_logo_mark.png';
 
@@ -70,20 +70,6 @@ export default function IntroSplash({ children }) {
           </div>
 
           <div className="absolute bottom-8 right-6 flex items-center gap-3">
-            <button
-              type="button"
-              onClick={toggleAudio}
-              aria-label={isMuted ? 'Unmute intro video' : 'Mute intro video'}
-              className="flex items-center gap-2 rounded-full bg-white/15 px-4 py-2.5 text-sm font-medium text-white backdrop-blur-md border border-white/20 hover:bg-white/25 transition"
-            >
-              {isMuted ? (
-                <VolumeX className="h-4 w-4 text-[#F5B800]" />
-              ) : (
-                <Volume2 className="h-4 w-4 text-[#F5B800]" />
-              )}
-              <span>{isMuted ? 'Unmute' : 'Sound On'}</span>
-            </button>
-
             <button
               type="button"
               onClick={handleFinish}
