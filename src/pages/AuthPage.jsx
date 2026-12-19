@@ -10,7 +10,7 @@ import {
   verifyPartnerOtpAndLogin,
   registerPartner,
 } from '../api/propsarthiApi';
-import { INDIA_LOCATIONS } from '../data/locations';
+import { INDIA_STATES_DISTRICTS } from '../data/indiaStatesDistricts';
 
 export default function AuthPage() {
   const [searchParams] = useSearchParams();
@@ -42,7 +42,7 @@ export default function AuthPage() {
     pinCode: '',
   });
 
-  const districts = INDIA_LOCATIONS[regForm.stateName] || ['Pune'];
+  const districts = INDIA_STATES_DISTRICTS[regForm.stateName] || [];
 
   const handleSendOtp = async (e) => {
     e.preventDefault();
@@ -379,17 +379,19 @@ export default function AuthPage() {
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-600">State</label>
               <select
+                required
                 value={regForm.stateName}
                 onChange={(e) =>
                   setRegForm({
                     ...regForm,
                     stateName: e.target.value,
-                    districtName: (INDIA_LOCATIONS[e.target.value] || ['Pune'])[0],
+                    districtName: '',
                   })
                 }
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#0B2559]"
               >
-                {Object.keys(INDIA_LOCATIONS).map((st) => (
+                <option value="">Select State</option>
+                {Object.keys(INDIA_STATES_DISTRICTS).map((st) => (
                   <option key={st} value={st}>
                     {st}
                   </option>
@@ -399,10 +401,12 @@ export default function AuthPage() {
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-600">District</label>
               <select
+                required
                 value={regForm.districtName}
                 onChange={(e) => setRegForm({ ...regForm, districtName: e.target.value })}
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#0B2559]"
               >
+                <option value="">Select District</option>
                 {districts.map((d) => (
                   <option key={d} value={d}>
                     {d}
