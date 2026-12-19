@@ -58,6 +58,8 @@ export default function ProfilePage() {
   });
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
+  const cardRef = useRef(null);
+  const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
     if (!isPartner) return;
@@ -130,9 +132,6 @@ export default function ProfilePage() {
       ? 'Channel Partner'
       : 'Area Admin'
     : 'Verified Customer';
-
-  const cardRef = useRef(null);
-  const [downloading, setDownloading] = useState(false);
 
   const uniqueId =
     user.uniqueId ||
