@@ -204,7 +204,12 @@ export async function fetchAreaAdminInquiryCount(pamId) {
 }
 
 export async function createPropertyListing(pamId, payload) {
-  const res = await apiClient.post(`/propertieSite/createPropertieSite/${pamId}`, payload);
+  const isFormData = typeof FormData !== 'undefined' && payload instanceof FormData;
+  const res = await apiClient.post(
+    `/propertieSite/createPropertieSite/${pamId}`,
+    payload,
+    isFormData ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined
+  );
   return res.data;
 }
 

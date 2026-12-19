@@ -34,6 +34,7 @@ import {
   deletePropertySite,
 } from '../api/propsarthiApi';
 import PropertyCard from '../components/PropertyCard';
+import AddPropertyWizardModal from '../components/AddPropertyWizardModal';
 
 const STATUS_TABS = [
   'All',
@@ -872,67 +873,18 @@ export default function PartnerDashboardPage({ forcedRole }) {
         </div>
       )}
 
-      {/* Add Listing Modal */}
-      {showAddListing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
-          <form
-            onSubmit={handleCreateListing}
-            className="relative w-full max-w-md space-y-3 rounded-2xl bg-white p-6 shadow-2xl"
-          >
-            <button
-              type="button"
-              onClick={() => setShowAddListing(false)}
-              className="absolute right-4 top-4 text-slate-400 hover:text-slate-600"
-            >
-              <X className="h-5 w-5" />
-            </button>
-            <h3 className="text-lg font-bold text-[#0B2559]">Add New Property Listing</h3>
-            <input
-              required
-              type="text"
-              placeholder="Project / Property Title"
-              value={newListing.title}
-              onChange={(e) => setNewListing({ ...newListing, title: e.target.value })}
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <select
-                value={newListing.propertyType}
-                onChange={(e) => setNewListing({ ...newListing, propertyType: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
-              >
-                {['Apartment', 'Plot', 'Villa', 'Commercial'].map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
-              <input
-                required
-                type="text"
-                placeholder="Price (e.g. 4500000)"
-                value={newListing.price}
-                onChange={(e) => setNewListing({ ...newListing, price: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
-              />
-            </div>
-            <input
-              required
-              type="text"
-              placeholder="Location / Locality"
-              value={newListing.location}
-              onChange={(e) => setNewListing({ ...newListing, location: e.target.value })}
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
-            />
-            <button
-              type="submit"
-              className="w-full rounded-xl bg-[#0B2559] py-2.5 text-sm font-bold text-white"
-            >
-              Publish Listing
-            </button>
-          </form>
-        </div>
-      )}
+      {/* Add Listing Wizard Modal */}
+      <AddPropertyWizardModal
+        isOpen={showAddListing}
+        onClose={() => setShowAddListing(false)}
+        partnerId={partnerId}
+        defaultStateName={stateName}
+        defaultDistrictName={districtName}
+        onSuccess={() => {
+          setToast({ type: 'success', message: 'Property listing submitted successfully!' });
+          loadPartnerData();
+        }}
+      />
 
       {/* Add Note Modal */}
       {noteModalLead && (
