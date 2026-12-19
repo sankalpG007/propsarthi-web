@@ -692,7 +692,7 @@ export default function PartnerDashboardPage({ forcedRole }) {
             {filteredProperties.map((p) => (
               <div key={p.id} className="relative">
                 <PropertyCard property={p} />
-                {isAreaAdmin && (
+                {roleView === 'area_admin' && (
                   <button
                     type="button"
                     onClick={() => setPropertyToDelete(p)}
