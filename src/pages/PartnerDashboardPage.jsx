@@ -16,6 +16,7 @@ import {
   XCircle,
   ClipboardList,
   TrendingUp,
+  Trash2,
 } from 'lucide-react';
 import {
   fetchPartnerOwnLeads,
@@ -30,6 +31,7 @@ import {
   assignLeadToPartner,
   createPropertyListing,
   updatePropertyListingStatus,
+  deletePropertySite,
 } from '../api/propsarthiApi';
 import PropertyCard from '../components/PropertyCard';
 
@@ -74,6 +76,9 @@ export default function PartnerDashboardPage({ forcedRole }) {
   const [unassignedLeads, setUnassignedLeads] = useState([]);
   const [allProperties, setAllProperties] = useState([]);
   const [myProperties, setMyProperties] = useState([]);
+  const [propertyToDelete, setPropertyToDelete] = useState(null);
+  const [deletingProperty, setDeletingProperty] = useState(false);
+  const [toast, setToast] = useState(null);
   const [inquiryCount, setInquiryCount] = useState(0);
   const [fetchingData, setFetchingData] = useState(false);
 
@@ -685,10 +690,104 @@ export default function PartnerDashboardPage({ forcedRole }) {
 
           <div className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {filteredProperties.map((p) => (
-              <PropertyCard key={p.id} property={p} />
+              <div key={p.id} className="relative">
+                <PropertyCard property={p} />
+                {isAreaAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => setPropertyToDelete(p)}
+                    title="Delete Property"
+                    className="absolute right-3 top-3 z-10 inline-flex items-center gap-1 rounded-lg bg-red-600/95 px-2.5 py-1.5 text-xs font-semibold text-white shadow-md transition hover:bg-red-700"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Delete
+                  </button>
+                )}
+              </div>
             ))}
           </div>
         </section>
+      )}
+
+      {/* Toast Notification */}
+      {toast && (
+        <div
+          className={`fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-xl ${
+            toast.type === 'error' ? 'bg-red-600' : 'bg-emerald-600'
+          }`}
+        >
+          <span>{toast.message}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            className="ml-2 text-white/80 hover:text-white"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Delete Property Confirmation Modal */}
+      {propertyToDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-red-100 text-red-600">
+                <Trash2 className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-[#0B2559]">Delete Property?</h3>
+                <p className="text-xs text-slate-500">This action cannot be undone.</p>
+              </div>
+            </div>
+            <p className="mt-3 text-sm text-slate-600">
+              Are you sure you want to remove{' '}
+              <span className="font-semibold text-slate-800">
+                {propertyToDelete.title || propertyToDelete.propertyName || 'this property'}
+              </span>
+              ?
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={deletingProperty}
+                onClick={() => setPropertyToDelete(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingProperty}
+                onClick={async () => {
+                  setDeletingProperty(true);
+                  try {
+                    await deletePropertySite(propertyToDelete.id);
+                    setAllProperties((prev) => prev.filter((item) => item.id !== propertyToDelete.id));
+                    setMyProperties((prev) => prev.filter((item) => item.id !== propertyToDelete.id));
+                    setToast({ type: 'success', message: 'Property deleted successfully.' });
+                    setPropertyToDelete(null);
+                  } catch (err) {
+                    const msg =
+                      err?.response?.data?.message ||
+                      err?.response?.data?.error ||
+                      (typeof err?.response?.data === 'string' && err.response.data.trim()
+                        ? err.response.data
+                        : '') ||
+                      err?.message ||
+                      'Failed to delete property.';
+                    setToast({ type: 'error', message: msg });
+                  } finally {
+                    setDeletingProperty(false);
+                  }
+                }}
+                className="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+              >
+                {deletingProperty ? 'Deleting...' : 'Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Add Lead Modal */}

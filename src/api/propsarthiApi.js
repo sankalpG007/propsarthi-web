@@ -215,6 +215,11 @@ export async function updatePropertyListingStatus(propertyId, status) {
   return res.data;
 }
 
+export async function deletePropertySite(propertyId) {
+  const res = await apiClient.delete(`/propertieSite/deletePropertySite/${propertyId}`);
+  return res.data;
+}
+
 // ==========================================
 // 2. INQUIRY & FAVORITES
 // ==========================================
