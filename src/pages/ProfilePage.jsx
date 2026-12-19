@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import logoMark from '../assets/propsarthi_logo_mark.png';
 import { updateCustomerProfile, fetchAreaAdminById } from '../api/propsarthiApi';
+import { INDIA_STATES_DISTRICTS } from '../data/indiaStatesDistricts';
 
 export default function ProfilePage() {
   const navigate = useNavigate();
@@ -48,8 +49,8 @@ export default function ProfilePage() {
     name: String(user?.name || user?.customerName || user?.fullName || user?.adminName || ''),
     email: String(user?.email || ''),
     mobileNo: String(user?.mobileNo || user?.mobile || user?.phone || ''),
-    stateName: String(user?.stateName || user?.state || 'Maharashtra'),
-    districtName: String(user?.districtName || user?.district || 'Nagpur'),
+    stateName: String(user?.stateName || user?.state || ''),
+    districtName: String(user?.districtName || user?.district || ''),
   });
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
@@ -67,8 +68,8 @@ export default function ProfilePage() {
             name: String(live.name || live.fullName || live.adminName || prev.name || ''),
             email: String(live.email || prev.email || ''),
             mobileNo: String(live.mobileNo || live.mobile || live.phone || prev.mobileNo || ''),
-            stateName: String(live.stateName || live.state || prev.stateName || 'Maharashtra'),
-            districtName: String(live.districtName || live.district || prev.districtName || 'Nagpur'),
+            stateName: String(live.stateName || live.state || prev.stateName || ''),
+            districtName: String(live.districtName || live.district || prev.districtName || ''),
           }));
         }
       } catch {
@@ -312,21 +313,35 @@ export default function ProfilePage() {
           </div>
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-600">State</label>
-            <input
-              type="text"
+            <select
               value={form.stateName}
-              onChange={(e) => setForm({ ...form, stateName: e.target.value })}
+              onChange={(e) =>
+                setForm({ ...form, stateName: e.target.value, districtName: '' })
+              }
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#0B2559]"
-            />
+            >
+              <option value="">Select State</option>
+              {Object.keys(INDIA_STATES_DISTRICTS).map((st) => (
+                <option key={st} value={st}>
+                  {st}
+                </option>
+              ))}
+            </select>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600">District</label>
-            <input
-              type="text"
+            <label className="mb-1 block text-xs font-semibold text-slate-600">District / City</label>
+            <select
               value={form.districtName}
               onChange={(e) => setForm({ ...form, districtName: e.target.value })}
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#0B2559]"
-            />
+            >
+              <option value="">Select District</option>
+              {(INDIA_STATES_DISTRICTS[form.stateName] || []).map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
         <button

@@ -117,8 +117,8 @@ export default function PartnerDashboardPage({ forcedRole }) {
       ? partner?.cpCode || partner?.partnerCode || partner?.cpId || partner?.agentId || partner?.id || ''
       : partner?.areaAdminId || partner?.amId || partner?.id || ''
   );
-  const stateName = partner?.stateName || 'Maharashtra';
-  const districtName = partner?.districtName || 'Nagpur';
+  const stateName = partner?.stateName || partner?.state || '';
+  const districtName = partner?.districtName || partner?.district || '';
 
   const loadPartnerData = async () => {
     if (!partnerId) return;

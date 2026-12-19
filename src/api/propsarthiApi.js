@@ -109,9 +109,9 @@ export function normalizeProperty(raw = {}) {
     propertyId: id,
     title: raw.title || raw.propertyName || 'Untitled Property',
     propertyType: raw.propertyType || 'Residential',
-    location: raw.location || raw.area || raw.districtName || raw.district || 'Nagpur',
-    stateName: raw.stateName || raw.state || 'Maharashtra',
-    districtName: raw.districtName || raw.district || 'Nagpur',
+    location: raw.location || raw.area || raw.districtName || raw.district || '',
+    stateName: raw.stateName || raw.state || '',
+    districtName: raw.districtName || raw.district || '',
     formattedPrice: resolveFormattedPropertyPrice(raw),
     bhk:
       raw.bhkConfiguration || raw.bhk || raw.noOfBedrooms

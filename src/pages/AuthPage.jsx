@@ -100,9 +100,9 @@ export default function AuthPage() {
             name: d.name || d.fullName || d.adminName || 'PropSarthi Partner',
             mobileNo: d.mobileNo || d.mobile || d.phone || phone.trim(),
             email: d.email || '',
-            stateName: d.stateName || d.state || 'Maharashtra',
-            districtName: d.districtName || d.district || 'Nagpur',
-            city: d.city || d.districtName || d.district || 'Nagpur',
+            stateName: d.stateName || d.state || '',
+            districtName: d.districtName || d.district || '',
+            city: d.city || d.districtName || d.district || '',
           };
           localStorage.setItem('propsarthi_partner', JSON.stringify(normalizedPartner));
           localStorage.setItem('propsarthi_active_portal', partnerRole);
@@ -143,9 +143,9 @@ export default function AuthPage() {
           mobile: regForm.mobileNo.trim(),
           mobileAlt: regForm.mobileNo.trim(),
           password: regForm.mobileNo.trim(),
-          area: (regForm.agencyName || regForm.districtName || 'Nagpur').trim(),
-          stateName: regForm.stateName || 'Maharashtra',
-          districtName: regForm.districtName || 'Nagpur',
+          area: (regForm.agencyName || regForm.districtName || '').trim(),
+          stateName: regForm.stateName || '',
+          districtName: regForm.districtName || '',
           industryFocus: 'Real Estate',
           propertyFocus: 'Residential',
         };
