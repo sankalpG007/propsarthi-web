@@ -215,7 +215,7 @@ export async function createPropertyListing(pamId, payload) {
 
 export async function updatePropertyListing(pamId, propertyId, payload) {
   const isFormData = typeof FormData !== 'undefined' && payload instanceof FormData;
-  const res = await apiClient.post(
+  const res = await apiClient.put(
     `/propertieSite/updatePropertieSite/${pamId}/${propertyId}`,
     payload,
     isFormData ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined
@@ -424,12 +424,19 @@ export async function fetchUnassignedDistrictInquiries(
   districtName = 'Nagpur',
   leadFlag = false
 ) {
-  const res = await apiClient.get(
-    `/Customer/getInquiriesByStateDistrict/${encodeURIComponent(stateName)}/${encodeURIComponent(districtName)}`,
-    { params: { leadFlag } }
-  );
-  const data = res.data?.data ?? res.data;
-  return Array.isArray(data) ? data : [];
+  try {
+    const res = await apiClient.get(
+      `/Customer/getInquiriesByStateDistrict/${encodeURIComponent(stateName)}/${encodeURIComponent(districtName)}`,
+      { params: { leadFlag } }
+    );
+    const data = res.data?.data ?? res.data;
+    return Array.isArray(data) ? data : [];
+  } catch (error) {
+    if (error?.response?.status === 404) {
+      return [];
+    }
+    throw error;
+  }
 }
 
 export async function createPartnerLead(payload) {
