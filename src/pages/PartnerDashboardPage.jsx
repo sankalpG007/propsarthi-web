@@ -17,6 +17,7 @@ import {
   ClipboardList,
   TrendingUp,
   Trash2,
+  Pencil,
 } from 'lucide-react';
 import {
   fetchPartnerOwnLeads,
@@ -78,6 +79,7 @@ export default function PartnerDashboardPage({ forcedRole }) {
   const [allProperties, setAllProperties] = useState([]);
   const [myProperties, setMyProperties] = useState([]);
   const [propertyToDelete, setPropertyToDelete] = useState(null);
+  const [propertyToEdit, setPropertyToEdit] = useState(null);
   const [deletingProperty, setDeletingProperty] = useState(false);
   const [toast, setToast] = useState(null);
   const [inquiryCount, setInquiryCount] = useState(0);
@@ -694,15 +696,26 @@ export default function PartnerDashboardPage({ forcedRole }) {
               <div key={p.id} className="relative">
                 <PropertyCard property={p} />
                 {roleView === 'area_admin' && (
-                  <button
-                    type="button"
-                    onClick={() => setPropertyToDelete(p)}
-                    title="Delete Property"
-                    className="absolute right-3 top-3 z-10 inline-flex items-center gap-1 rounded-lg bg-red-600/95 px-2.5 py-1.5 text-xs font-semibold text-white shadow-md transition hover:bg-red-700"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Delete
-                  </button>
+                  <div className="absolute right-3 top-3 z-10 flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setPropertyToEdit(p)}
+                      title="Edit Property"
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#0B2559]/95 px-2.5 py-1.5 text-xs font-semibold text-white shadow-md transition hover:bg-[#14377a]"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPropertyToDelete(p)}
+                      title="Delete Property"
+                      className="inline-flex items-center gap-1 rounded-lg bg-red-600/95 px-2.5 py-1.5 text-xs font-semibold text-white shadow-md transition hover:bg-red-700"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Delete
+                    </button>
+                  </div>
                 )}
               </div>
             ))}
@@ -873,15 +886,24 @@ export default function PartnerDashboardPage({ forcedRole }) {
         </div>
       )}
 
-      {/* Add Listing Wizard Modal */}
+      {/* Add / Edit Listing Wizard Modal */}
       <AddPropertyWizardModal
-        isOpen={showAddListing}
-        onClose={() => setShowAddListing(false)}
+        isOpen={showAddListing || Boolean(propertyToEdit)}
+        onClose={() => {
+          setShowAddListing(false);
+          setPropertyToEdit(null);
+        }}
         partnerId={partnerId}
         defaultStateName={stateName}
         defaultDistrictName={districtName}
-        onSuccess={() => {
-          setToast({ type: 'success', message: 'Property listing submitted successfully!' });
+        initialProperty={propertyToEdit}
+        onSuccess={(wasEdit) => {
+          setToast({
+            type: 'success',
+            message: wasEdit
+              ? 'Property updated successfully!'
+              : 'Property listing submitted successfully!',
+          });
           loadPartnerData();
         }}
       />

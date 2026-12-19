@@ -213,6 +213,16 @@ export async function createPropertyListing(pamId, payload) {
   return res.data;
 }
 
+export async function updatePropertyListing(pamId, propertyId, payload) {
+  const isFormData = typeof FormData !== 'undefined' && payload instanceof FormData;
+  const res = await apiClient.post(
+    `/propertieSite/updatePropertieSite/${pamId}/${propertyId}`,
+    payload,
+    isFormData ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined
+  );
+  return res.data;
+}
+
 export async function updatePropertyListingStatus(propertyId, status) {
   const res = await apiClient.put(
     `/propertieSite/updatePropertyStatus/${propertyId}/${encodeURIComponent(status)}`

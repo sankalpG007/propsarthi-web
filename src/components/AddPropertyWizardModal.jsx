@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   X,
   ChevronLeft,
@@ -9,7 +9,7 @@ import {
   Building2,
   Trash2,
 } from 'lucide-react';
-import { createPropertyListing } from '../api/propsarthiApi';
+import { createPropertyListing, updatePropertyListing } from '../api/propsarthiApi';
 import { INDIA_STATES_DISTRICTS } from '../data/indiaStatesDistricts';
 
 const RESIDENTIAL_TYPES = [
@@ -57,8 +57,10 @@ export default function AddPropertyWizardModal({
   partnerId,
   defaultStateName = 'Maharashtra',
   defaultDistrictName = 'Nagpur',
+  initialProperty = null,
   onSuccess,
 }) {
+  const isEdit = Boolean(initialProperty?.id);
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -145,6 +147,94 @@ export default function AddPropertyWizardModal({
   const [photos, setPhotos] = useState([]);
   const [brochurePdf, setBrochurePdf] = useState(null);
   const [reraQrCode, setReraQrCode] = useState(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setStep(1);
+    setErrorMsg('');
+    setPhotos([]);
+    setBrochurePdf(null);
+    setReraQrCode(null);
+
+    if (initialProperty) {
+      const p = initialProperty;
+      const splitArea = (val) => {
+        if (!val) return { num: '', unit: 'sq.ft.' };
+        const parts = String(val).trim().split(/\s+/);
+        return { num: parts[0] || '', unit: parts[1] || 'sq.ft.' };
+      };
+      const carpet = splitArea(p.carpetArea);
+      const builtUp = splitArea(p.builtupArea || p.builtUpArea);
+      const superBuilt = splitArea(p.superBuiltupArea || p.superBuiltUpArea);
+      const plot = splitArea(p.plotArea);
+      const csv = (v) =>
+        Array.isArray(v)
+          ? v
+          : typeof v === 'string' && v.trim()
+          ? v.split(',').map((s) => s.trim()).filter(Boolean)
+          : [];
+
+      setForm((prev) => ({
+        ...prev,
+        purpose: p.purpose || 'Sell',
+        kind: p.kind || 'Residential',
+        propertyType: p.propertyType || 'Flat/Apartment',
+        stateName: p.stateName || p.state || defaultStateName,
+        districtName: p.districtName || p.district || defaultDistrictName,
+        city: p.location || p.city || defaultDistrictName || '',
+        locality: p.area || p.locality || '',
+        subLocality: p.subLocality || '',
+        society: p.title || p.society || '',
+        project: p.project || '',
+        houseNo: p.houseNo || '',
+        latitude: p.lat ? String(p.lat) : '',
+        longitude: p.longi ? String(p.longi) : '',
+        bhkType: p.bhkType || p.bhkConfiguration || '2 BHK',
+        bedrooms: p.noOfBedrooms ? String(p.noOfBedrooms) : '2',
+        bathrooms: p.noOfBathroom ? String(p.noOfBathroom) : '2',
+        balconies: p.titnoOfBalconies ? String(p.titnoOfBalconies) : '1',
+        carpetArea: carpet.num,
+        carpetAreaUnit: carpet.unit,
+        builtUpArea: builtUp.num,
+        builtUpAreaUnit: builtUp.unit,
+        superBuiltUpArea: superBuilt.num,
+        superBuiltUpAreaUnit: superBuilt.unit,
+        plotArea: plot.num,
+        plotAreaUnit: plot.unit,
+        otherRooms: csv(p.otherRooms),
+        furnishing:
+          p.furnishingStatus === 'FURNISHED'
+            ? 'Furnished'
+            : p.furnishingStatus === 'SEMI_FURNISHED'
+            ? 'Semi-furnished'
+            : p.furnishing || 'Un-furnished',
+        coveredParking: Number(p.coveredParking || 0),
+        openParking: Number(p.openParking || 0),
+        totalFloors: p.totalFloorInBuilding ? String(p.totalFloorInBuilding) : '',
+        propertyOnFloor: p.propertyLocatedOnFloor ? String(p.propertyLocatedOnFloor) : '',
+        availabilityStatus:
+          p.constructionStatus === 'READY_TO_MOVE'
+            ? 'Ready to move'
+            : p.availabilityStatus || 'Ready to move',
+        ageOfProperty: p.ageOfProperty || p.ageOfPropertyYears || '0-1 years',
+        availableFrom: p.availableFrom || '',
+        willingToRentTo: p.willingToRentTo || 'Anyone',
+        highlights: csv(p.highlights || p.amenities),
+        videoLink: p.videoLink || '',
+        expectedPrice: p.price ? String(p.price) : '',
+        pricePerSqFt: p.pricePerSqFt ? String(p.pricePerSqFt) : '',
+        allInclusivePrice: p.allIncluivePrice === 'Y',
+        taxExcluded: p.taxAndGovChargesExcl === 'Y',
+        priceNegotiable: p.priceNegotable === 'Y',
+        maintenanceMonthly: p.maintenanceMonthly ? String(p.maintenanceMonthly) : '',
+        bookingAmount: p.bookingAmount ? String(p.bookingAmount) : '',
+        expectedRent: p.expectedRent ? String(p.expectedRent) : '',
+        securityDeposit: p.securityDeposit ? String(p.securityDeposit) : '',
+        ownershipType: p.ownershipType || 'Freehold',
+        description: p.description || '',
+      }));
+    }
+  }, [isOpen, initialProperty, defaultStateName, defaultDistrictName]);
 
   if (!isOpen) return null;
 
@@ -312,8 +402,12 @@ export default function AddPropertyWizardModal({
       if (brochurePdf) fd.append('brochurePdf', brochurePdf);
       if (reraQrCode) fd.append('reraQrCode', reraQrCode);
 
-      await createPropertyListing(partnerId, fd);
-      onSuccess?.();
+      if (isEdit) {
+        await updatePropertyListing(partnerId, initialProperty.id, fd);
+      } else {
+        await createPropertyListing(partnerId, fd);
+      }
+      onSuccess?.(isEdit);
       onClose();
     } catch (err) {
       const data = err?.response?.data;
@@ -339,7 +433,9 @@ export default function AddPropertyWizardModal({
               <Building2 className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="text-lg font-bold text-[#0B2559]">List New Property</h3>
+              <h3 className="text-lg font-bold text-[#0B2559]">
+                {isEdit ? 'Edit Property' : 'List New Property'}
+              </h3>
               <p className="text-xs text-slate-500">Step {step} of 5</p>
             </div>
           </div>
@@ -1129,7 +1225,7 @@ export default function AddPropertyWizardModal({
               onClick={handleSubmit}
               className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
             >
-              {submitting ? 'Submitting...' : 'Submit Property'}
+              {submitting ? 'Saving...' : isEdit ? 'Save Changes' : 'Submit Property'}
             </button>
           )}
         </div>
