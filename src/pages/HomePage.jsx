@@ -20,7 +20,7 @@ import {
   addToFavorites,
   removeFromFavorites,
 } from '../api/propsarthiApi';
-import { INDIA_LOCATIONS } from '../data/locations';
+import { INDIA_STATES_DISTRICTS } from '../data/indiaStatesDistricts';
 import PropertyCard from '../components/PropertyCard';
 import propertyBgVideo from '../assets/property_bg.mp4';
 
@@ -29,7 +29,7 @@ export default function HomePage() {
   const [districtName, setDistrictName] = useState('Nagpur');
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('All');
-  const [statesList, setStatesList] = useState(Object.keys(INDIA_LOCATIONS));
+  const [statesList] = useState(Object.keys(INDIA_STATES_DISTRICTS));
   const [properties, setProperties] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
@@ -44,20 +44,7 @@ export default function HomePage() {
     }
   }, []);
 
-  const districts = INDIA_LOCATIONS[stateName] || ['Nagpur'];
-
-  useEffect(() => {
-    fetchAllStates()
-      .then((res) => {
-        if (Array.isArray(res) && res.length > 0) {
-          const names = res
-            .map((s) => (typeof s === 'string' ? s : s?.stateName || s?.name || ''))
-            .filter(Boolean);
-          if (names.length > 0) setStatesList(names);
-        }
-      })
-      .catch(() => {});
-  }, []);
+  const districts = INDIA_STATES_DISTRICTS[stateName] || [];
 
   useEffect(() => {
     if (customer?.cId || customer?.id) {
@@ -90,10 +77,8 @@ export default function HomePage() {
 
   const handleStateChange = (newState) => {
     setStateName(newState);
-    const nextDistricts = INDIA_LOCATIONS[newState];
-    if (nextDistricts && nextDistricts.length > 0) {
-      setDistrictName(nextDistricts[0]);
-    }
+    const nextDistricts = INDIA_STATES_DISTRICTS[newState] || [];
+    setDistrictName(nextDistricts[0] || '');
   };
 
   const handleToggleFavorite = async (propertyId) => {
@@ -168,8 +153,7 @@ export default function HomePage() {
               RERA-Verified Real Estate Marketplace
             </span>
             <h1 className="mt-4 text-3xl font-extrabold tracking-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)] sm:text-5xl">
-              Discover Verified Homes &amp; Plots in{' '}
-              <span className="text-yellow-400">{districtName}</span>
+              Discover Verified Homes &amp; Plots
             </h1>
             <p className="mt-3 text-sm text-slate-100 drop-shadow-sm sm:text-base">
               Real-time inventory synced directly with PropSarthi&apos;s verified builder and
