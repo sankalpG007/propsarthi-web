@@ -90,19 +90,41 @@ export default function AuthPage() {
         const ok = res?.status === true || res?.status === 'true' || res?.status === 1;
         if (ok && res?.data) {
           const d = res.data;
+          const resolvedAmId = d.amId || d.areaAdminId || d.adminId || '';
+          const resolvedCpId = d.cpid || d.cpId || d.agentId || '';
+          const locationKey =
+            partnerRole === 'channel_partner' && resolvedCpId
+              ? `propsarthi_cp_location_${resolvedCpId}`
+              : '';
+          let savedLocation = null;
+          if (locationKey) {
+            try {
+              savedLocation = JSON.parse(localStorage.getItem(locationKey) || 'null');
+            } catch {
+              savedLocation = null;
+            }
+          }
+          const resolvedState =
+            savedLocation?.stateName || d.stateName || d.state || '';
+          const resolvedDistrict =
+            savedLocation?.districtName || d.districtName || d.district || d.city || '';
+
           const normalizedPartner = {
             ...d,
             role: partnerRole,
-            areaAdminId: d.areaAdminId || d.amId || d.adminId || d.id || '',
-            amId: d.amId || d.areaAdminId || d.adminId || d.id || '',
-            cpId: d.cpId || d.agentId || d.id || '',
-            uniqueId: d.uniqueId || d.partnerCode || d.cpCode || d.amId || d.id || '',
+            areaAdminId: resolvedAmId,
+            amId: resolvedAmId,
+            cpid: resolvedCpId,
+            cpId: resolvedCpId,
+            uniqueId: d.uniqueId || d.partnerCode || d.cpCode || resolvedAmId || resolvedCpId || '',
             name: d.name || d.fullName || d.adminName || 'PropSarthi Partner',
             mobileNo: d.mobileNo || d.mobile || d.phone || phone.trim(),
             email: d.email || '',
-            stateName: d.stateName || d.state || '',
-            districtName: d.districtName || d.district || '',
-            city: d.city || d.districtName || d.district || '',
+            stateName: resolvedState,
+            state: resolvedState,
+            districtName: resolvedDistrict,
+            district: resolvedDistrict,
+            city: resolvedDistrict,
           };
           localStorage.setItem('propsarthi_partner', JSON.stringify(normalizedPartner));
           localStorage.setItem('propsarthi_active_portal', partnerRole);

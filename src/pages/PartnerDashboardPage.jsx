@@ -24,6 +24,7 @@ import {
   fetchPartnerLeadsByStatus,
   fetchPropertiesByAreaAdmin,
   fetchAllProperties,
+  fetchDashboardProperties,
   fetchAreaAdminInquiryCount,
   fetchUnassignedDistrictInquiries,
   createPartnerLead,
@@ -48,17 +49,55 @@ const STATUS_TABS = [
   'Closed',
 ];
 
+const readStoredPartner = () => {
+  try {
+    return JSON.parse(localStorage.getItem('propsarthi_partner') || 'null');
+  } catch {
+    return null;
+  }
+};
+
+const matchesPropertyLocation = (p, targetState, targetDistrict) => {
+  if (!targetState || !targetDistrict) return false;
+  const pState = String(p?.stateName || p?.state || '').trim().toLowerCase();
+  const pDistrict = String(p?.districtName || p?.district || p?.location || '').trim().toLowerCase();
+  return pState === targetState.toLowerCase() && pDistrict === targetDistrict.toLowerCase();
+};
+
+const matchesLeadLocation = (lead, targetState, targetDistrict) => {
+  if (!targetState || !targetDistrict) return false;
+  const prop = lead?.inquiry?.property;
+  if (prop && (prop.stateName || prop.state || prop.districtName || prop.district)) {
+    return matchesPropertyLocation(prop, targetState, targetDistrict);
+  }
+  const lState = String(lead?.stateName || lead?.state || '').trim();
+  const lDistrict = String(lead?.districtName || lead?.district || lead?.city || '').trim();
+  if (lState || lDistrict) {
+    const stateOk = !lState || lState.toLowerCase() === targetState.toLowerCase();
+    const distOk = !lDistrict || lDistrict.toLowerCase() === targetDistrict.toLowerCase();
+    return stateOk && distOk;
+  }
+  const areaPref = String(lead?.areaPreference || '').trim().toLowerCase();
+  const propAddr = String(lead?.propertyAddress || '').trim().toLowerCase();
+  if (areaPref || propAddr) {
+    const combined = `${areaPref} ${propAddr}`;
+    return (
+      combined.includes(targetDistrict.toLowerCase()) ||
+      combined.includes(targetState.toLowerCase())
+    );
+  }
+  return Boolean(lead?.addedByCpId);
+};
+
 export default function PartnerDashboardPage({ forcedRole }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
-  const [partner] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem('propsarthi_partner') || 'null');
-    } catch {
-      return null;
-    }
-  });
+  const [partner, setPartner] = useState(readStoredPartner);
+
+  useEffect(() => {
+    setPartner(readStoredPartner());
+  }, [pathname]);
 
   const roleView = forcedRole || partner?.role || 'area_admin';
   const activeSection = pathname.endsWith('/leads')
@@ -114,27 +153,52 @@ export default function PartnerDashboardPage({ forcedRole }) {
 
   const partnerId = String(
     roleView === 'channel_partner'
-      ? partner?.cpCode || partner?.partnerCode || partner?.cpId || partner?.agentId || partner?.id || ''
-      : partner?.areaAdminId || partner?.amId || partner?.id || ''
-  );
-  const stateName = partner?.stateName || partner?.state || '';
-  const districtName = partner?.districtName || partner?.district || '';
+      ? partner?.cpid ||
+          partner?.cpId ||
+          partner?.cpCode ||
+          partner?.partnerCode ||
+          partner?.agentId ||
+          ''
+      : partner?.amId || partner?.areaAdminId || ''
+  ).trim();
+  const stateName = String(partner?.stateName || partner?.state || '').trim();
+  const districtName = String(
+    partner?.districtName || partner?.district || partner?.city || ''
+  ).trim();
 
   const loadPartnerData = async () => {
     if (!partnerId) return;
     setFetchingData(true);
     try {
-      const [ownLeads, statusLeads, areaProps, catalogProps, unassigned, inqCnt] =
+      const fetchLeadsForTab = async () => {
+        if (leadTab === 'All' || leadTab === 'Unassigned Inquiries') {
+          const statusChunks = await Promise.all(
+            ['Hot', 'Warm', 'Cold', 'Proccessing', 'CloseToVisit', 'Complete'].map((s) =>
+              fetchPartnerLeadsByStatus(partnerId, s, roleView).catch(() => [])
+            )
+          );
+          return statusChunks.flat();
+        }
+        return fetchPartnerLeadsByStatus(partnerId, leadTab, roleView).catch(() => []);
+      };
+
+      const [ownLeads, statusLeads, areaProps, locationDash, unassigned, inqCnt] =
         await Promise.all([
           fetchPartnerOwnLeads(partnerId, roleView).catch(() => []),
-          fetchPartnerLeadsByStatus(
-            partnerId,
-            leadTab === 'All' || leadTab === 'Unassigned Inquiries' ? 'Hot' : leadTab,
-            roleView
-          ).catch(() => []),
-          fetchPropertiesByAreaAdmin(partnerId).catch(() => []),
-          fetchAllProperties().catch(() => []),
+          fetchLeadsForTab(),
           roleView === 'area_admin'
+            ? fetchPropertiesByAreaAdmin(partnerId).catch(() => [])
+            : Promise.resolve([]),
+          roleView === 'channel_partner'
+            ? stateName && districtName
+              ? fetchDashboardProperties({ stateName, districtName }).catch(() => ({
+                  properties: [],
+                }))
+              : Promise.resolve({ properties: [] })
+            : fetchAllProperties()
+                .then((properties) => ({ properties }))
+                .catch(() => ({ properties: [] })),
+          stateName && districtName
             ? fetchUnassignedDistrictInquiries(stateName, districtName).catch(() => [])
             : Promise.resolve([]),
           roleView === 'area_admin'
@@ -142,11 +206,40 @@ export default function PartnerDashboardPage({ forcedRole }) {
             : Promise.resolve(0),
         ]);
 
-      setLeads(statusLeads.length ? statusLeads : ownLeads);
-      setUnassignedLeads(unassigned);
-      setMyProperties(areaProps);
-      setAllProperties(catalogProps.length ? catalogProps : areaProps);
-      setInquiryCount(inqCnt || unassigned.length);
+      const mergedLeadsMap = new Map();
+      [...ownLeads, ...statusLeads].forEach((item, idx) => {
+        if (!item || typeof item !== 'object') return;
+        const key = String(item.id ?? item.leadId ?? item.inquiry?.id ?? `lead_${idx}`);
+        if (!mergedLeadsMap.has(key)) {
+          mergedLeadsMap.set(key, item);
+        }
+      });
+      const mergedLeads = Array.from(mergedLeadsMap.values());
+
+      if (roleView === 'channel_partner') {
+        const strictProps =
+          stateName && districtName
+            ? (locationDash?.properties || []).filter((p) =>
+                matchesPropertyLocation(p, stateName, districtName)
+              )
+            : [];
+        const strictLeads =
+          stateName && districtName
+            ? mergedLeads.filter((l) => matchesLeadLocation(l, stateName, districtName))
+            : [];
+        setLeads(strictLeads);
+        setUnassignedLeads(stateName && districtName ? unassigned : []);
+        setMyProperties(strictProps);
+        setAllProperties(strictProps);
+        setInquiryCount((stateName && districtName ? unassigned : []).length);
+      } else {
+        const catalogProps = locationDash?.properties || [];
+        setLeads(mergedLeads);
+        setUnassignedLeads(unassigned);
+        setMyProperties(areaProps);
+        setAllProperties(catalogProps.length ? catalogProps : areaProps);
+        setInquiryCount(inqCnt || unassigned.length);
+      }
     } finally {
       setFetchingData(false);
     }
@@ -156,7 +249,7 @@ export default function PartnerDashboardPage({ forcedRole }) {
     if (partnerId) {
       loadPartnerData();
     }
-  }, [partnerId, leadTab, roleView]);
+  }, [partnerId, leadTab, roleView, stateName, districtName]);
 
   const normalizeLead = (l = {}) => {
     const name = String(
@@ -197,14 +290,21 @@ export default function PartnerDashboardPage({ forcedRole }) {
 
   const filteredProperties = useMemo(() => {
     const q = propSearch.trim().toLowerCase();
-    if (!q) return allProperties;
-    return allProperties.filter(
-      (p) =>
+    return allProperties.filter((p) => {
+      if (roleView === 'channel_partner' && (stateName || districtName)) {
+        const pState = String(p.stateName || p.state || '').trim().toLowerCase();
+        const pDistrict = String(p.districtName || p.district || p.location || '').trim().toLowerCase();
+        if (stateName && pState && pState !== stateName.trim().toLowerCase()) return false;
+        if (districtName && pDistrict && pDistrict !== districtName.trim().toLowerCase()) return false;
+      }
+      if (!q) return true;
+      return (
         p.title?.toLowerCase().includes(q) ||
         p.location?.toLowerCase().includes(q) ||
         p.propertyType?.toLowerCase().includes(q)
-    );
-  }, [allProperties, propSearch]);
+      );
+    });
+  }, [allProperties, propSearch, roleView, stateName, districtName]);
 
   const filteredListings = useMemo(() => {
     const source = myProperties.length ? myProperties : allProperties;
@@ -253,8 +353,11 @@ export default function PartnerDashboardPage({ forcedRole }) {
     try {
       await createPartnerLead({
         ...newLead,
-        amId: partnerId,
-        cpId: partnerId,
+        role: roleView,
+        amId: roleView === 'area_admin' ? partnerId : '',
+        cpId: roleView === 'channel_partner' ? partnerId : '',
+        areaPreference: districtName && stateName ? `${districtName}, ${stateName}` : '',
+        propertyAddress: districtName && stateName ? `${districtName}, ${stateName}` : '',
         stateName,
         districtName,
       });
@@ -269,6 +372,7 @@ export default function PartnerDashboardPage({ forcedRole }) {
         status: 'Hot',
         notes: '',
       });
+      setToast({ type: 'success', message: 'Lead saved successfully.' });
       loadPartnerData();
     } catch {
       alert('Could not create lead. Please check fields and try again.');
@@ -325,7 +429,7 @@ export default function PartnerDashboardPage({ forcedRole }) {
   const handleAssignLead = async (leadId) => {
     if (!assignCpId.trim()) return;
     try {
-      await assignLeadToPartner(leadId, assignCpId.trim());
+      await assignLeadToPartner(leadId, assignCpId.trim(), partnerId);
       setAssignCpId('');
       loadPartnerData();
     } catch {
@@ -335,7 +439,7 @@ export default function PartnerDashboardPage({ forcedRole }) {
 
   const handleListingApproval = async (propertyId, status) => {
     try {
-      await updatePropertyListingStatus(propertyId, status);
+      await updatePropertyListingStatus(propertyId, status, partnerId);
       loadPartnerData();
     } catch {
       alert(`Failed to update listing status to ${status}.`);
@@ -388,11 +492,19 @@ export default function PartnerDashboardPage({ forcedRole }) {
           )}
 
           <select
-            value={lead.status || 'Hot'}
+            value={
+              lead.status === 'CloseToVisit'
+                ? 'Site Visit'
+                : lead.status === 'Complete'
+                  ? 'Closed'
+                  : lead.status === 'Proccessing'
+                    ? 'New'
+                    : lead.status || 'Hot'
+            }
             onChange={(e) => handleStatusChange(leadId, e.target.value)}
             className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 outline-none"
           >
-            {['Hot', 'Warm', 'Cold', 'Site Visit', 'Closed'].map((s) => (
+            {['New', 'Hot', 'Warm', 'Cold', 'Site Visit', 'Closed'].map((s) => (
               <option key={s} value={s}>
                 {s}
               </option>
@@ -442,7 +554,7 @@ export default function PartnerDashboardPage({ forcedRole }) {
               {roleView === 'channel_partner' ? 'CHANNEL PARTNER' : 'AREA ADMIN'}
             </span>
             <span className="text-xs text-slate-300">
-              {districtName}, {stateName}
+              {districtName && stateName ? `${districtName}, ${stateName}` : 'Location not set'}
             </span>
           </div>
           <h1 className="mt-2 text-2xl font-extrabold">
@@ -540,7 +652,19 @@ export default function PartnerDashboardPage({ forcedRole }) {
                   .slice(0, 5);
                 return recent.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-xs text-slate-500">
-                    No incoming district inquiries yet.
+                    {roleView === 'channel_partner' && (!stateName || !districtName) ? (
+                      <>
+                        Please select your State and City/District in{' '}
+                        <Link to="/channel-partner/profile" className="font-bold text-[#0B2559] underline">
+                          Profile
+                        </Link>{' '}
+                        to view inquiries and leads.
+                      </>
+                    ) : roleView === 'channel_partner' ? (
+                      `No incoming inquiries found in ${districtName}, ${stateName}.`
+                    ) : (
+                      'No incoming district inquiries yet.'
+                    )}
                   </div>
                 ) : (
                   recent.map(renderLeadCard)
@@ -591,7 +715,19 @@ export default function PartnerDashboardPage({ forcedRole }) {
           <div className="mt-4 space-y-3">
             {filteredLeads.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-                No leads found in &ldquo;{leadTab}&rdquo; pipeline.
+                {roleView === 'channel_partner' && (!stateName || !districtName) ? (
+                  <>
+                    Please select your State and City/District in{' '}
+                    <Link to="/channel-partner/profile" className="font-bold text-[#0B2559] underline">
+                      Profile
+                    </Link>{' '}
+                    to view leads for your area.
+                  </>
+                ) : roleView === 'channel_partner' ? (
+                  `No leads found in ${districtName}, ${stateName} for "${leadTab}" pipeline.`
+                ) : (
+                  `No leads found in "${leadTab}" pipeline.`
+                )}
               </div>
             ) : (
               filteredLeads.map(renderLeadCard)
@@ -691,35 +827,56 @@ export default function PartnerDashboardPage({ forcedRole }) {
             </div>
           </div>
 
-          <div className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredProperties.map((p) => (
-              <div key={p.id} className="relative">
-                <PropertyCard property={p} />
-                {roleView === 'area_admin' && (
-                  <div className="absolute right-3 top-3 z-10 flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setPropertyToEdit(p)}
-                      title="Edit Property"
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#0B2559]/95 px-2.5 py-1.5 text-xs font-semibold text-white shadow-md transition hover:bg-[#14377a]"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPropertyToDelete(p)}
-                      title="Delete Property"
-                      className="inline-flex items-center gap-1 rounded-lg bg-red-600/95 px-2.5 py-1.5 text-xs font-semibold text-white shadow-md transition hover:bg-red-700"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Delete
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
+          {filteredProperties.length === 0 ? (
+            <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center text-sm text-slate-500">
+              {roleView === 'channel_partner' && (!stateName || !districtName) ? (
+                <>
+                  Please select your State and City/District in{' '}
+                  <Link
+                    to="/channel-partner/profile"
+                    className="font-bold text-[#0B2559] underline"
+                  >
+                    Profile
+                  </Link>{' '}
+                  to view properties.
+                </>
+              ) : roleView === 'channel_partner' ? (
+                `No properties found in ${districtName}, ${stateName}`
+              ) : (
+                'No properties found.'
+              )}
+            </div>
+          ) : (
+            <div className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {filteredProperties.map((p) => (
+                <div key={p.id} className="relative">
+                  <PropertyCard property={p} />
+                  {roleView === 'area_admin' && (
+                    <div className="absolute right-3 top-3 z-10 flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setPropertyToEdit(p)}
+                        title="Edit Property"
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#0B2559]/95 px-2.5 py-1.5 text-xs font-semibold text-white shadow-md transition hover:bg-[#14377a]"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPropertyToDelete(p)}
+                        title="Delete Property"
+                        className="inline-flex items-center gap-1 rounded-lg bg-red-600/95 px-2.5 py-1.5 text-xs font-semibold text-white shadow-md transition hover:bg-red-700"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Delete
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       )}
 

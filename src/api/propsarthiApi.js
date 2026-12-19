@@ -160,10 +160,13 @@ function extractPropertiesFromResponse(payload) {
 // ==========================================
 
 export async function fetchDashboardProperties({
-  stateName = 'Maharashtra',
-  districtName = 'Nagpur',
+  stateName = '',
+  districtName = '',
   isActiveStatus = 'Y',
 } = {}) {
+  if (!stateName || !districtName) {
+    return { status: true, message: '', properties: [], distinctAreas: [] };
+  }
   const res = await apiClient.get('/propertieSite/GetpropertyByStatusStateAndDistrictForDashboard', {
     params: { isActiveStatus, stateName, districtName },
     timeout: 25000,
@@ -189,8 +192,17 @@ export async function fetchBanners() {
 }
 
 export async function fetchPropertiesByAreaAdmin(areaAdminId) {
-  const res = await apiClient.get(`/propertieSite/getPropertiesByAreaAdmin/${areaAdminId}`);
-  return extractPropertiesFromResponse(res.data);
+  const cleanId = String(areaAdminId ?? '').trim();
+  if (!cleanId || /^\d+$/.test(cleanId)) return [];
+  try {
+    const res = await apiClient.get(`/propertieSite/getPropertiesByAreaAdmin/${encodeURIComponent(cleanId)}`);
+    return extractPropertiesFromResponse(res.data);
+  } catch (error) {
+    if (error?.response?.status === 404) {
+      return [];
+    }
+    throw error;
+  }
 }
 
 export async function fetchAllProperties() {
@@ -199,7 +211,9 @@ export async function fetchAllProperties() {
 }
 
 export async function fetchAreaAdminInquiryCount(pamId) {
-  const res = await apiClient.get(`/Customer/countInquiriesByAreaAdmin/${pamId}`);
+  const cleanId = String(pamId ?? '').trim();
+  if (!cleanId || /^\d+$/.test(cleanId)) return 0;
+  const res = await apiClient.get(`/Customer/countInquiriesByAreaAdmin/${encodeURIComponent(cleanId)}`);
   return Number(res.data?.count ?? res.data?.data ?? res.data ?? 0) || 0;
 }
 
@@ -223,10 +237,11 @@ export async function updatePropertyListing(pamId, propertyId, payload) {
   return res.data;
 }
 
-export async function updatePropertyListingStatus(propertyId, status) {
-  const res = await apiClient.put(
-    `/propertieSite/updatePropertyStatus/${propertyId}/${encodeURIComponent(status)}`
-  );
+export async function updatePropertyListingStatus(propertyId, status, adminId = '') {
+  const isActive = status === 'Approved' || status === 'Y' ? 'Y' : 'N';
+  const res = await apiClient.put(`/propertieSite/updatePropertyStatus/${propertyId}`, null, {
+    params: { adminId, status: isActive },
+  });
   return res.data;
 }
 
@@ -373,42 +388,88 @@ export async function registerPartner(payload, role = 'area_admin') {
   return res.data;
 }
 
-export async function fetchAreaAdminById(id) {
-  const res = await apiClient.get(`/AreaAdmin/GetById/${id}`);
-  return res.data?.data ?? res.data;
+export async function fetchAreaAdminById(amId) {
+  const cleanId = String(amId ?? '').trim();
+  if (!cleanId || /^\d+$/.test(cleanId)) return null;
+  try {
+    const res = await apiClient.get(`/AreaAdmin/GetByAmId/${encodeURIComponent(cleanId)}`);
+    return res.data?.data ?? null;
+  } catch (error) {
+    if (error?.response?.status === 404) return null;
+    throw error;
+  }
 }
 
 export async function fetchChannelPartnerById(cpId) {
-  const res = await apiClient.get(`/AgentUser/GetById/${cpId}`);
-  return res.data?.data ?? res.data;
+  const cleanId = String(cpId ?? '').trim();
+  if (!cleanId || /^\d+$/.test(cleanId)) return null;
+  try {
+    const res = await apiClient.get(`/AgentUser/GetBycpId/${encodeURIComponent(cleanId)}`);
+    return res.data?.data?.data ?? res.data?.data ?? null;
+  } catch (error) {
+    if (error?.response?.status === 404) return null;
+    throw error;
+  }
 }
 
 // ==========================================
 // 5. PARTNER & AREA ADMIN CRM LEADS
 // ==========================================
 
+const LEAD_STATUS_TO_BACKEND = {
+  new: 'Proccessing',
+  proccessing: 'Proccessing',
+  processing: 'Proccessing',
+  hot: 'Hot',
+  warm: 'Warm',
+  cold: 'Cold',
+  'site visit': 'CloseToVisit',
+  closetovisit: 'CloseToVisit',
+  closed: 'Complete',
+  complete: 'Complete',
+  cancel: 'Cancel',
+};
+
+export function toBackendLeadStatus(status) {
+  const key = String(status || '').trim().toLowerCase();
+  return LEAD_STATUS_TO_BACKEND[key] || status || 'Hot';
+}
+
 export async function fetchPartnerOwnLeads(partnerId, role = 'area_admin') {
-  if (role === 'channel_partner') {
-    const res = await apiClient.get('/Leads/getOwnLeadByAgent', {
-      params: { cpId: partnerId },
+  const cleanId = String(partnerId ?? '').trim();
+  if (!cleanId || /^\d+$/.test(cleanId)) return [];
+  try {
+    if (role === 'channel_partner') {
+      const res = await apiClient.get('/Leads/getOwnLeadByAgent', {
+        params: { cpId: cleanId },
+      });
+      const data = res.data?.data ?? res.data?.leads ?? res.data;
+      return Array.isArray(data) ? data : [];
+    }
+    const res = await apiClient.get('/Leads/getOwnLeadByAreaAdmin', {
+      params: { amId: cleanId },
     });
-    const data = res.data?.data ?? res.data?.leads ?? res.data;
+    const data = res.data?.data ?? res.data?.leads ?? res.data?.result ?? res.data;
     return Array.isArray(data) ? data : [];
+  } catch (error) {
+    if (error?.response?.status === 404) return [];
+    throw error;
   }
-  const res = await apiClient.get('/Leads/getOwnLeadByAreaAdmin', {
-    params: { amId: partnerId },
-  });
-  const data = res.data?.data ?? res.data?.leads ?? res.data?.result ?? res.data;
-  return Array.isArray(data) ? data : [];
 }
 
 export async function fetchPartnerLeadsByStatus(partnerId, status, role = 'area_admin') {
-  const endpoint =
-    role === 'channel_partner'
-      ? `/Leads/getLeadsByAgentCpIdAndStatus/${partnerId}/${status}`
-      : `/Leads/getLeadsByAssingByAndStatus/${partnerId}/${status}`;
+  const cleanId = String(partnerId ?? '').trim();
+  if (!cleanId || /^\d+$/.test(cleanId)) return [];
+  const backendStatus = toBackendLeadStatus(status);
   try {
-    const res = await apiClient.get(endpoint);
+    const res =
+      role === 'channel_partner'
+        ? await apiClient.get('/Leads/getLeadsByAgentCpIdAndStatus', {
+            params: { cpId: cleanId, status: backendStatus },
+          })
+        : await apiClient.get(
+            `/Leads/getLeadsByAssingByAndStatus/${encodeURIComponent(cleanId)}/${encodeURIComponent(backendStatus)}`
+          );
     const data = res.data?.data ?? res.data;
     return Array.isArray(data) ? data : [];
   } catch (error) {
@@ -420,10 +481,11 @@ export async function fetchPartnerLeadsByStatus(partnerId, status, role = 'area_
 }
 
 export async function fetchUnassignedDistrictInquiries(
-  stateName = 'Maharashtra',
-  districtName = 'Nagpur',
+  stateName = '',
+  districtName = '',
   leadFlag = false
 ) {
+  if (!stateName || !districtName) return [];
   try {
     const res = await apiClient.get(
       `/Customer/getInquiriesByStateDistrict/${encodeURIComponent(stateName)}/${encodeURIComponent(districtName)}`,
@@ -440,21 +502,54 @@ export async function fetchUnassignedDistrictInquiries(
 }
 
 export async function createPartnerLead(payload) {
-  const res = await apiClient.post('/Leads/createLead', payload);
+  const isChannelPartner = payload.role === 'channel_partner' || (!payload.amId && Boolean(payload.cpId));
+  const leadBody = {
+    name: payload.customerName || payload.name || '',
+    mobile: payload.mobileNo || payload.mobile || '',
+    email: payload.email || '',
+    propertyName: payload.propertyTitle || payload.propertyName || '',
+    propertyAddress: payload.propertyAddress || '',
+    areaPreference: payload.areaPreference || '',
+    category: payload.propertyType || payload.category || 'Residential',
+    categoryType: payload.propertyType || payload.categoryType || 'Apartment',
+    minBudget: payload.budget || payload.minBudget || '',
+    maxBudget: payload.budget || payload.maxBudget || '',
+    adrs: payload.notes || payload.adrs || '',
+    status: toBackendLeadStatus(payload.status || 'Hot'),
+    addedByCpId: isChannelPartner ? (payload.cpId || payload.addedByCpId || null) : null,
+    addedByAmId: !isChannelPartner ? (payload.amId || payload.addedByAmId || null) : null,
+  };
+  const res = await apiClient.post('/Leads/saveOwnLead', leadBody);
   return res.data;
 }
 
 export async function updateLeadStatus(leadId, status) {
-  const res = await apiClient.put(`/Leads/updateLeadStatus/${leadId}/${encodeURIComponent(status)}`);
+  const backendStatus = toBackendLeadStatus(status);
+  const res = await apiClient.put(`/Leads/updateLeadStatus/${leadId}`, null, {
+    params: { status: backendStatus },
+  });
   return res.data;
 }
 
 export async function addLeadNote(leadId, note, addedBy) {
-  const res = await apiClient.post('/Leads/addNote', { leadId, note, addedBy });
+  const res = await apiClient.post(`/Leads/${leadId}/saveNotes`, null, {
+    params: {
+      visitType: 'Call',
+      title: 'Follow-up Note',
+      remark: note,
+      agentUserId: addedBy || '',
+    },
+  });
   return res.data;
 }
 
-export async function assignLeadToPartner(leadId, cpId) {
-  const res = await apiClient.put(`/Leads/assignLead/${leadId}/${cpId}`);
+export async function assignLeadToPartner(inquiryId, cpId, areaAdminId = '') {
+  const res = await apiClient.post('/Leads/saveLead', null, {
+    params: {
+      inquiryId,
+      assignedAgentId: cpId,
+      areaAdminId,
+    },
+  });
   return res.data;
 }

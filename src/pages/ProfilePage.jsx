@@ -17,7 +17,11 @@ import {
   Briefcase,
 } from 'lucide-react';
 import logoMark from '../assets/propsarthi_logo_mark.png';
-import { updateCustomerProfile, fetchAreaAdminById } from '../api/propsarthiApi';
+import {
+  updateCustomerProfile,
+  fetchAreaAdminById,
+  fetchChannelPartnerById,
+} from '../api/propsarthiApi';
 import { INDIA_STATES_DISTRICTS } from '../data/indiaStatesDistricts';
 
 export default function ProfilePage() {
@@ -57,19 +61,42 @@ export default function ProfilePage() {
 
   useEffect(() => {
     if (!isPartner) return;
-    const adminId = user?.areaAdminId || user?.amId || user?.adminId || user?.id;
-    if (!adminId) return;
+    const isCp = partner?.role === 'channel_partner';
+    const remoteId = isCp
+      ? user?.cpid || user?.cpId || user?.agentId || ''
+      : user?.amId || user?.areaAdminId || '';
+    if (!remoteId || /^\d+$/.test(String(remoteId).trim())) return;
     let active = true;
     (async () => {
       try {
-        const live = await fetchAreaAdminById(String(adminId));
+        const live = isCp
+          ? await fetchChannelPartnerById(String(remoteId))
+          : await fetchAreaAdminById(String(remoteId));
         if (active && live && typeof live === 'object') {
+          let savedLocation = null;
+          if (isCp) {
+            try {
+              savedLocation = JSON.parse(
+                localStorage.getItem(`propsarthi_cp_location_${remoteId}`) || 'null'
+              );
+            } catch {
+              savedLocation = null;
+            }
+          }
           setForm((prev) => ({
             name: String(live.name || live.fullName || live.adminName || prev.name || ''),
             email: String(live.email || prev.email || ''),
             mobileNo: String(live.mobileNo || live.mobile || live.phone || prev.mobileNo || ''),
-            stateName: String(live.stateName || live.state || prev.stateName || ''),
-            districtName: String(live.districtName || live.district || prev.districtName || ''),
+            stateName: String(
+              savedLocation?.stateName || prev.stateName || live.stateName || live.state || ''
+            ),
+            districtName: String(
+              savedLocation?.districtName ||
+                prev.districtName ||
+                live.districtName ||
+                live.district ||
+                ''
+            ),
           }));
         }
       } catch {
@@ -111,6 +138,7 @@ export default function ProfilePage() {
     user.uniqueId ||
     user.partnerId ||
     user.cpCode ||
+    user.cpid ||
     user.agentId ||
     user.amId ||
     user.cpId ||
@@ -168,12 +196,29 @@ export default function ProfilePage() {
           districtName: form.districtName,
         }).catch(() => {});
       }
-      const updated = { ...user, ...form };
+      const updated = {
+        ...user,
+        ...form,
+        state: form.stateName,
+        district: form.districtName,
+        city: form.districtName,
+      };
       localStorage.setItem(
         isPartner ? 'propsarthi_partner' : 'propsarthi_customer',
         JSON.stringify(updated)
       );
-      setSavedMsg('Profile updated successfully.');
+      if (isPartner && partner?.role === 'channel_partner') {
+        const cpKeyId = user?.cpid || user?.cpId || user?.agentId || '';
+        const locPayload = JSON.stringify({
+          stateName: form.stateName,
+          districtName: form.districtName,
+        });
+        localStorage.setItem('propsarthi_cp_location', locPayload);
+        if (cpKeyId) {
+          localStorage.setItem(`propsarthi_cp_location_${cpKeyId}`, locPayload);
+        }
+      }
+      setSavedMsg('Profile & location updated successfully.');
     } finally {
       setSaving(false);
     }
