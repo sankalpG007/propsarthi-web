@@ -376,7 +376,14 @@ export default function ProfilePage() {
             <label className="mb-1 block text-xs font-semibold text-slate-600">District / City</label>
             <select
               value={form.districtName}
-              onChange={(e) => setForm({ ...form, districtName: e.target.value })}
+              onChange={(e) => {
+                const nextDistrict = e.target.value;
+                setForm({ ...form, districtName: nextDistrict });
+                localStorage.setItem(
+                  'propsarthi_customer_location',
+                  JSON.stringify({ stateName: form.stateName, districtName: nextDistrict })
+                );
+              }}
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#0B2559]"
             >
               <option value="">Select District</option>

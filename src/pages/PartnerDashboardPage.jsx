@@ -291,7 +291,7 @@ export default function PartnerDashboardPage({ forcedRole }) {
   const filteredProperties = useMemo(() => {
     const q = propSearch.trim().toLowerCase();
     return allProperties.filter((p) => {
-      if (roleView === 'channel_partner' && (stateName || districtName)) {
+      if (stateName || districtName) {
         const pState = String(p.stateName || p.state || '').trim().toLowerCase();
         const pDistrict = String(p.districtName || p.district || p.location || '').trim().toLowerCase();
         if (stateName && pState && pState !== stateName.trim().toLowerCase()) return false;
@@ -304,7 +304,7 @@ export default function PartnerDashboardPage({ forcedRole }) {
         p.propertyType?.toLowerCase().includes(q)
       );
     });
-  }, [allProperties, propSearch, roleView, stateName, districtName]);
+  }, [allProperties, propSearch, stateName, districtName]);
 
   const filteredListings = useMemo(() => {
     const source = myProperties.length ? myProperties : allProperties;

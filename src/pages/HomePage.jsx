@@ -25,8 +25,20 @@ import PropertyCard from '../components/PropertyCard';
 import propertyBgVideo from '../assets/property_bg.mp4';
 
 export default function HomePage() {
-  const [stateName, setStateName] = useState('Maharashtra');
-  const [districtName, setDistrictName] = useState('Nagpur');
+  const savedLocation = useMemo(() => {
+    try {
+      const loc = JSON.parse(localStorage.getItem('propsarthi_customer_location') || 'null');
+      if (loc?.stateName || loc?.districtName) return loc;
+      const cust = JSON.parse(localStorage.getItem('propsarthi_customer') || 'null');
+      if (cust?.stateName || cust?.districtName) return cust;
+    } catch {
+      // ignore
+    }
+    return null;
+  }, []);
+
+  const [stateName, setStateName] = useState(savedLocation?.stateName || 'Maharashtra');
+  const [districtName, setDistrictName] = useState(savedLocation?.districtName || 'Nagpur');
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('All');
   const [statesList] = useState(Object.keys(INDIA_STATES_DISTRICTS));
