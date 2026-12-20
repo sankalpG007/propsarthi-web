@@ -526,20 +526,27 @@ export async function createPartnerLead(payload) {
 }
 
 export async function updateLeadStatus(leadId, status) {
-  const backendStatus = toBackendLeadStatus(status);
+  const rawStatus = toBackendLeadStatus(status);
+  const backendStatus = rawStatus === 'Proccessing' ? 'Processing' : rawStatus;
   const res = await apiClient.put(`/Leads/updateLeadStatus/${leadId}`, null, {
     params: { status: backendStatus },
   });
   return res.data;
 }
 
-export async function addLeadNote(leadId, note, addedBy) {
+export async function addLeadNote(leadId, note, addedBy, areaAdminAMid = '') {
+  const now = new Date();
+  const date = now.toISOString().split('T')[0];
+  const time = now.toTimeString().slice(0, 5);
   const res = await apiClient.post(`/Leads/${leadId}/saveNotes`, null, {
     params: {
       visitType: 'Call',
       title: 'Follow-up Note',
       remark: note,
+      date,
+      time,
       agentUserId: addedBy || '',
+      areaAdminAMid: areaAdminAMid || addedBy || '',
     },
   });
   return res.data;
