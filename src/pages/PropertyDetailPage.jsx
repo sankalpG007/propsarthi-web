@@ -113,10 +113,16 @@ export default function PropertyDetailPage() {
 
   const handleInquirySubmit = async (e) => {
     e.preventDefault();
+    const cId = String(
+      customer?.cId || customer?.cid || customer?.customerId || customer?.id || ''
+    ).trim();
+    if (!cId || cId === '0') {
+      setErrorMsg('Please log in as a Customer to submit an inquiry.');
+      return;
+    }
     setSubmitting(true);
     setErrorMsg('');
     try {
-      const cId = String(customer?.cId || customer?.id || '0');
       await createInquiry(cId, property.id, {
         customerName: form.customerName,
         mobileNo: form.mobileNo,

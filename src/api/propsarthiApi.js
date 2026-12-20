@@ -255,8 +255,10 @@ export async function deletePropertySite(propertyId) {
 // ==========================================
 
 export async function createInquiry(customerId, propertyId, inquiryData) {
-  const cId = customerId || '0';
-  const res = await apiClient.post(`/Customer/createInquiry/${cId}/${propertyId}`, inquiryData);
+  if (!customerId || String(customerId) === '0') {
+    throw new Error('Please log in as a Customer to submit an inquiry.');
+  }
+  const res = await apiClient.post(`/Customer/createInquiry/${customerId}/${propertyId}`, inquiryData);
   return res.data;
 }
 
