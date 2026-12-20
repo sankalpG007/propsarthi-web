@@ -417,7 +417,14 @@ export default function PartnerDashboardPage({ forcedRole }) {
     e.preventDefault();
     if (!noteModalLead || !noteText.trim()) return;
     try {
-      await addLeadNote(noteModalLead.id || noteModalLead.leadId, noteText.trim(), partnerId);
+      const targetLeadId = noteModalLead.leadId || noteModalLead.id;
+      const areaAdminAMid =
+        noteModalLead.areaAdminAMid ||
+        noteModalLead.areaAdminId ||
+        partner?.areaAdminId ||
+        partner?.amId ||
+        '';
+      await addLeadNote(targetLeadId, noteText.trim(), partnerId, areaAdminAMid);
       setNoteModalLead(null);
       setNoteText('');
       loadPartnerData();
