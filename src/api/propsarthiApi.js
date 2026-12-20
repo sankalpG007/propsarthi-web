@@ -537,18 +537,19 @@ export async function updateLeadStatus(leadId, status) {
 export async function addLeadNote(leadId, note, addedBy, areaAdminAMid = '') {
   const now = new Date();
   const date = now.toISOString().split('T')[0];
-  const time = now.toTimeString().slice(0, 5);
-  const res = await apiClient.post(`/Leads/${leadId}/saveNotes`, null, {
-    params: {
-      visitType: 'Call',
-      title: 'Follow-up Note',
-      remark: note,
-      date,
-      time,
-      agentUserId: addedBy || '',
-      areaAdminAMid: areaAdminAMid || addedBy || '',
-    },
-  });
+  const time = now.toTimeString().slice(0, 8);
+  const params = {
+    visitType: 'Call',
+    title: 'Follow-up Note',
+    remark: note,
+    date,
+    time,
+    agentUserId: addedBy || '',
+  };
+  if (areaAdminAMid) {
+    params.areaAdminAMid = areaAdminAMid;
+  }
+  const res = await apiClient.post(`/Leads/${leadId}/saveNotes`, null, { params });
   return res.data;
 }
 
