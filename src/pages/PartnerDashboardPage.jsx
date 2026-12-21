@@ -582,7 +582,7 @@ export default function PartnerDashboardPage({ forcedRole }) {
                     partnerId,
                     lead.areaAdminAMid || lead.areaAdminId || ''
                   );
-                  setToast({ type: 'success', message: 'Inquiry added to your Leads' });
+                  setToast({ type: 'success', message: 'Added to your Leads!' });
                   loadPartnerData();
                 } catch (err) {
                   const msg =
@@ -592,10 +592,10 @@ export default function PartnerDashboardPage({ forcedRole }) {
                   setToast({ type: 'error', message: msg });
                 }
               }}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#0B2559] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#14377a]"
+              className="inline-flex items-center gap-1 rounded-lg bg-[#0b1b3a] px-3 py-1.5 text-xs font-bold text-yellow-400 hover:bg-[#14377a]"
             >
               <UserPlus className="h-3.5 w-3.5" />
-              Add to My Leads
+              Add to Lead
             </button>
           )}
 
@@ -631,11 +631,25 @@ export default function PartnerDashboardPage({ forcedRole }) {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-[#0B2559] p-6 text-white shadow-lg">
+      <div
+        className={`flex flex-wrap items-center justify-between gap-4 rounded-3xl p-6 text-white shadow-lg ${
+          roleView === 'channel_partner'
+            ? 'bg-[#0b1b3a]'
+            : 'border-l-4 border-emerald-400 bg-gradient-to-r from-[#0f172a] to-[#1e293b]'
+        }`}
+      >
         <div>
           <div className="flex items-center gap-2">
-            <span className="rounded-full bg-[#F5B800] px-2.5 py-0.5 text-[11px] font-bold text-[#0B2559]">
-              {roleView === 'channel_partner' ? 'CHANNEL PARTNER' : 'AREA ADMIN'}
+            <span
+              className={`rounded-full px-3 py-0.5 text-[11px] font-bold ${
+                roleView === 'channel_partner'
+                  ? 'bg-yellow-400 text-[#0b1b3a]'
+                  : 'bg-emerald-400 text-slate-950'
+              }`}
+            >
+              {roleView === 'channel_partner'
+                ? 'CHANNEL PARTNER • FIELD WORKSPACE'
+                : 'AREA ADMIN • CITY COMMAND CENTER'}
             </span>
             <span className="text-xs text-slate-300">
               {districtName && stateName ? `${districtName}, ${stateName}` : 'Location not set'}
@@ -644,6 +658,11 @@ export default function PartnerDashboardPage({ forcedRole }) {
           <h1 className="mt-2 text-2xl font-extrabold">
             {partner.name || partner.fullName || 'PropSarthi Partner'} Workspace
           </h1>
+          <p className="mt-1 text-xs text-slate-300">
+            {roleView === 'channel_partner'
+              ? 'Call customers, claim inquiries, and manage your personal lead pipeline.'
+              : 'Oversee all customer inquiries, partner lead assignments, and live city activity.'}
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -729,7 +748,11 @@ export default function PartnerDashboardPage({ forcedRole }) {
             </div>
 
             <div className="mt-6 space-y-3">
-              <h3 className="text-sm font-bold text-[#0B2559]">Recent Incoming Inquiries</h3>
+              <h3 className="text-sm font-bold text-[#0B2559]">
+                {roleView === 'channel_partner'
+                  ? 'Incoming Customer Inquiries'
+                  : 'City Incoming Inquiries'}
+              </h3>
               {(() => {
                 const recent = unassignedLeads.filter(isValidLead).slice(0, 5);
                 return recent.length === 0 ? (
@@ -753,6 +776,81 @@ export default function PartnerDashboardPage({ forcedRole }) {
                 );
               })()}
             </div>
+
+            {roleView === 'area_admin' && (
+              <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
+                {/* All City Leads */}
+                <div className="lg:col-span-2">
+                  <h3 className="text-sm font-bold text-[#0B2559]">
+                    All City Leads ({leads.filter(isValidLead).length})
+                  </h3>
+                  <div className="mt-3 space-y-2.5">
+                    {leads.filter(isValidLead).slice(0, 6).map((raw, i) => {
+                      const l = normalizeLead(raw);
+                      const assignedCp =
+                        raw.assignedAgent?.cpId || raw.assignedAgentId || raw.cpId || 'Unassigned';
+                      const latestNote = raw.notes || raw.remark || raw.latestNote || '';
+                      return (
+                        <div
+                          key={l.leadId || l.id || i}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs"
+                        >
+                          <div>
+                            <p className="font-bold text-[#0B2559]">
+                              {l._name || 'Customer'} •{' '}
+                              <span className="font-normal text-slate-600">{l._propertyTitle}</span>
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-slate-500">
+                              Assigned to: <span className="font-semibold text-slate-700">{assignedCp}</span>
+                              {latestNote ? ` • Note: ${latestNote}` : ''}
+                            </p>
+                          </div>
+                          <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                            {l.status || 'New'}
+                          </span>
+                        </div>
+                      );
+                    })}
+                    {leads.filter(isValidLead).length === 0 && (
+                      <p className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-400">
+                        No city leads converted yet.
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Live City Activity */}
+                <div>
+                  <h3 className="text-sm font-bold text-[#0B2559]">Live City Activity</h3>
+                  <div className="mt-3 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs">
+                    {[
+                      ...unassignedLeads.filter(isValidLead).slice(0, 3).map((raw, i) => {
+                        const l = normalizeLead(raw);
+                        return {
+                          key: `inq-${l.inquiryId || l.id || i}`,
+                          text: `Customer ${l._name || 'User'} inquired on ${l._propertyTitle || 'Property'}`,
+                        };
+                      }),
+                      ...leads.filter(isValidLead).slice(0, 4).map((raw, i) => {
+                        const l = normalizeLead(raw);
+                        const cp = raw.assignedAgent?.cpId || raw.assignedAgentId || raw.cpId || 'Partner';
+                        return {
+                          key: `lead-${l.leadId || l.id || i}`,
+                          text: `Lead assigned to ${cp} — Status: ${l.status || 'New'}`,
+                        };
+                      }),
+                    ].map((act) => (
+                      <div key={act.key} className="border-b border-slate-200/70 pb-2 last:border-0 last:pb-0 text-slate-700">
+                        {act.text}
+                      </div>
+                    ))}
+                    {unassignedLeads.length === 0 && leads.length === 0 && (
+                      <p className="text-center text-slate-400">No recent city activity.</p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
           </section>
         </>
       )}
