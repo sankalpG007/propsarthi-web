@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { toPng } from 'html-to-image';
 import {
   Camera,
@@ -26,9 +26,22 @@ import { INDIA_STATES_DISTRICTS } from '../data/indiaStatesDistricts';
 
 export default function ProfilePage() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
 
   const partner = (() => {
     try {
+      if (pathname.startsWith('/channel-partner')) {
+        const cp = JSON.parse(localStorage.getItem('propsarthi_channel_partner') || 'null');
+        if (cp) return cp;
+        const fallback = JSON.parse(localStorage.getItem('propsarthi_partner') || 'null');
+        return fallback?.role === 'channel_partner' ? fallback : null;
+      }
+      if (pathname.startsWith('/area-admin')) {
+        const aa = JSON.parse(localStorage.getItem('propsarthi_area_admin') || 'null');
+        if (aa) return aa;
+        const fallback = JSON.parse(localStorage.getItem('propsarthi_partner') || 'null');
+        return fallback?.role !== 'channel_partner' ? fallback : null;
+      }
       return JSON.parse(localStorage.getItem('propsarthi_partner') || 'null');
     } catch {
       return null;
