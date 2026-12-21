@@ -518,34 +518,65 @@ export default function PartnerDashboardPage({ forcedRole }) {
             </>
           )}
 
-          <select
-            value={
-              lead.status === 'CloseToVisit'
-                ? 'Site Visit'
-                : lead.status === 'Complete'
-                  ? 'Closed'
-                  : lead.status === 'Proccessing'
-                    ? 'New'
-                    : lead.status || 'Hot'
-            }
-            onChange={(e) => handleStatusChange(leadId, e.target.value, isInquiryOnly)}
-            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 outline-none"
-          >
-            {['New', 'Hot', 'Warm', 'Cold', 'Site Visit', 'Closed'].map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
+          {!isInquiryOnly && (
+            <>
+              <select
+                value={
+                  lead.status === 'CloseToVisit'
+                    ? 'Site Visit'
+                    : lead.status === 'Complete'
+                      ? 'Closed'
+                      : lead.status === 'Proccessing'
+                        ? 'New'
+                        : lead.status || 'Hot'
+                }
+                onChange={(e) => handleStatusChange(leadId, e.target.value, isInquiryOnly)}
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 outline-none"
+              >
+                {['New', 'Hot', 'Warm', 'Cold', 'Site Visit', 'Closed'].map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
 
-          <button
-            type="button"
-            onClick={() => setNoteModalLead({ ...lead, _isInquiryOnly: isInquiryOnly })}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100"
-          >
-            <StickyNote className="h-3.5 w-3.5" />
-            Note
-          </button>
+              <button
+                type="button"
+                onClick={() => setNoteModalLead({ ...lead, _isInquiryOnly: isInquiryOnly })}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+              >
+                <StickyNote className="h-3.5 w-3.5" />
+                Note
+              </button>
+            </>
+          )}
+
+          {isInquiryOnly && roleView === 'channel_partner' && (
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await assignLeadToPartner(
+                    leadId,
+                    partnerId,
+                    lead.areaAdminAMid || lead.areaAdminId || ''
+                  );
+                  setToast({ type: 'success', message: 'Inquiry added to your Leads' });
+                  loadPartnerData();
+                } catch (err) {
+                  const msg =
+                    err?.response?.data?.message ||
+                    err?.message ||
+                    'Could not claim inquiry.';
+                  setToast({ type: 'error', message: msg });
+                }
+              }}
+              className="inline-flex items-center gap-1 rounded-lg bg-[#0B2559] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#14377a]"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              Add to My Leads
+            </button>
+          )}
 
           {roleView === 'area_admin' && (
             <div className="flex items-center gap-1">
