@@ -441,18 +441,27 @@ export default function PartnerDashboardPage({ forcedRole }) {
     }
   };
 
-  const handleAssignLead = async (inquiryOrLeadId) => {
+  const handleAssignLead = async (inquiryOrLeadId, leadAreaAdminId = '') => {
     if (!assignCpId.trim()) {
       alert('Please enter a Channel Partner ID (e.g. PCP1).');
       return;
     }
     try {
-      await assignLeadToPartner(inquiryOrLeadId, assignCpId.trim(), partnerId);
+      await assignLeadToPartner(
+        inquiryOrLeadId,
+        assignCpId.trim(),
+        leadAreaAdminId || partnerId
+      );
       setAssignCpId('');
       alert('Lead assigned to Channel Partner successfully!');
       loadPartnerData();
     } catch (err) {
-      alert(err?.response?.data?.message || 'Failed to assign lead.');
+      alert(
+        err?.response?.data?.message ||
+          err?.response?.data?.error ||
+          err?.message ||
+          'Failed to assign lead.'
+      );
     }
   };
 
@@ -589,7 +598,12 @@ export default function PartnerDashboardPage({ forcedRole }) {
               />
               <button
                 type="button"
-                onClick={() => handleAssignLead(leadId)}
+                onClick={() =>
+                  handleAssignLead(
+                    lead.inquiryId || lead.id || leadId,
+                    lead.areaAdminId || lead.areaAdminAMid || ''
+                  )
+                }
                 className="inline-flex items-center gap-1 rounded-lg bg-[#0B2559] px-2.5 py-1.5 text-xs font-bold text-white"
               >
                 <UserPlus className="h-3.5 w-3.5" />

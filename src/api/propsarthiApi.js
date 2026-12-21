@@ -554,12 +554,16 @@ export async function addLeadNote(leadId, note, addedBy, areaAdminAMid = '') {
 }
 
 export async function assignLeadToPartner(inquiryId, cpId, areaAdminId = '') {
-  const res = await apiClient.post('/Leads/saveLead', null, {
-    params: {
-      inquiryId,
-      assignedAgentId: cpId,
-      areaAdminId,
-    },
-  });
+  if (!inquiryId) {
+    throw new Error('Missing inquiryId for lead assignment.');
+  }
+  const params = {
+    inquiryId,
+    assignedAgentId: cpId,
+  };
+  if (areaAdminId && String(areaAdminId).trim()) {
+    params.areaAdminId = String(areaAdminId).trim();
+  }
+  const res = await apiClient.post('/Leads/saveLead', null, { params });
   return res.data;
 }
