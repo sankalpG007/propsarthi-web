@@ -541,8 +541,7 @@ export async function createPartnerLead(payload) {
 }
 
 export async function updateLeadStatus(leadId, status) {
-  const rawStatus = toBackendLeadStatus(status);
-  const backendStatus = rawStatus === 'Proccessing' ? 'Processing' : rawStatus;
+  const backendStatus = toBackendLeadStatus(status);
   const res = await apiClient.put(`/Leads/updateLeadStatus/${leadId}`, null, {
     params: { status: backendStatus },
   });

@@ -321,19 +321,21 @@ export default function PartnerDashboardPage({ forcedRole }) {
   }, [myProperties, allProperties, listingTab]);
 
   const kpis = useMemo(() => {
-    const countStatus = (s) =>
-      leads.filter((l) => (l.status || '').toLowerCase().includes(s.toLowerCase())).length;
+    const norm = (v) => String(v ?? '').toLowerCase().trim();
+    const countStatus = (...terms) =>
+      leads.filter((l) => {
+        const st = norm(l.status);
+        return terms.some((t) => st.includes(norm(t)));
+      }).length;
     return {
       totalInquiries: inquiryCount || unassignedLeads.length,
       totalLeads: leads.length + unassignedLeads.length,
       totalProperties: allProperties.length,
-      pendingApprovals: allProperties.filter((p) =>
-        (p.status || '').toLowerCase().includes('pending')
-      ).length,
-      hot: countStatus('Hot'),
-      warm: countStatus('Warm'),
-      cold: countStatus('Cold'),
-      closedVisits: countStatus('Closed') + countStatus('Visit'),
+      pendingApprovals: allProperties.filter((p) => norm(p.status).includes('pending')).length,
+      hot: countStatus('hot'),
+      warm: countStatus('warm'),
+      cold: countStatus('cold'),
+      closedVisits: countStatus('closed', 'complete', 'visit', 'closetovisit'),
     };
   }, [leads, unassignedLeads, allProperties, inquiryCount]);
 
