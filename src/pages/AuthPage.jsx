@@ -126,6 +126,12 @@ export default function AuthPage() {
             district: resolvedDistrict,
             city: resolvedDistrict,
           };
+          localStorage.setItem(
+            partnerRole === 'channel_partner'
+              ? 'propsarthi_channel_partner'
+              : 'propsarthi_area_admin',
+            JSON.stringify(normalizedPartner)
+          );
           localStorage.setItem('propsarthi_partner', JSON.stringify(normalizedPartner));
           localStorage.setItem('propsarthi_active_portal', partnerRole);
           navigate(
