@@ -414,7 +414,7 @@ export async function fetchChannelPartnerById(cpId) {
   }
 }
 
-export async function fetchChannelPartnersByAreaAdmin(state, district, status = 'Approved') {
+export async function fetchChannelPartnersByAreaAdmin(state, district, status = 'Y') {
   const cleanState = String(state ?? '').trim();
   const cleanDistrict = String(district ?? '').trim();
   if (!cleanState || !cleanDistrict) return [];
