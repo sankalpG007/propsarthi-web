@@ -404,18 +404,26 @@ export default function PartnerDashboardPage({ forcedRole }) {
     }
   };
 
-  const handleStatusChange = async (leadId, status) => {
+  const handleStatusChange = async (leadId, status, isInquiryOnly = false) => {
+    if (isInquiryOnly || !leadId) {
+      alert('Please assign this inquiry to a Channel Partner first to convert it into a Lead.');
+      return;
+    }
     try {
       await updateLeadStatus(leadId, status);
       loadPartnerData();
-    } catch {
-      alert('Failed to update lead status.');
+    } catch (err) {
+      alert(err?.response?.data?.message || 'Failed to update lead status.');
     }
   };
 
   const handleSaveNote = async (e) => {
     e.preventDefault();
     if (!noteModalLead || !noteText.trim()) return;
+    if (!noteModalLead.leadId && noteModalLead.inquiryId) {
+      alert('Please assign this inquiry to a Channel Partner first to convert it into a Lead.');
+      return;
+    }
     try {
       const targetLeadId = noteModalLead.leadId || noteModalLead.id;
       const areaAdminAMid =
@@ -428,19 +436,23 @@ export default function PartnerDashboardPage({ forcedRole }) {
       setNoteModalLead(null);
       setNoteText('');
       loadPartnerData();
-    } catch {
-      alert('Failed to add note.');
+    } catch (err) {
+      alert(err?.response?.data?.message || 'Failed to add note.');
     }
   };
 
-  const handleAssignLead = async (leadId) => {
-    if (!assignCpId.trim()) return;
+  const handleAssignLead = async (inquiryOrLeadId) => {
+    if (!assignCpId.trim()) {
+      alert('Please enter a Channel Partner ID (e.g. PCP1).');
+      return;
+    }
     try {
-      await assignLeadToPartner(leadId, assignCpId.trim(), partnerId);
+      await assignLeadToPartner(inquiryOrLeadId, assignCpId.trim(), partnerId);
       setAssignCpId('');
+      alert('Lead assigned to Channel Partner successfully!');
       loadPartnerData();
-    } catch {
-      alert('Failed to assign lead.');
+    } catch (err) {
+      alert(err?.response?.data?.message || 'Failed to assign lead.');
     }
   };
 
