@@ -177,6 +177,7 @@ export default function AuthPage() {
             : baseFields;
 
         const res = await registerPartner(partnerPayload, partnerRole);
+        localStorage.removeItem('propsarthi_profile_photo');
         setSuccessMsg(res?.message || 'Partner registration submitted! Sign in with OTP.');
         setPhone(regForm.mobileNo);
         setMode('login');

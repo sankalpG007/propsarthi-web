@@ -452,7 +452,7 @@ export default function PartnerDashboardPage({ forcedRole }) {
     try {
       await assignLeadToPartner(
         inquiryOrLeadId,
-        assignCpId.trim(),
+        assignCpId.trim().toUpperCase(),
         leadAreaAdminId || partnerId
       );
       setAssignCpId('');

@@ -46,8 +46,20 @@ export default function ProfilePage() {
   const isPartner = Boolean(partner);
   const user = partner || customer;
 
+  const photoUserId =
+    user?.uniqueId ||
+    user?.partnerId ||
+    user?.cpCode ||
+    user?.agentId ||
+    user?.amId ||
+    user?.cpId ||
+    user?.cId ||
+    user?.id ||
+    'PS-USER';
+
+  const photoStorageKey = `propsarthi_profile_photo_${photoUserId}`;
   const [photo, setPhoto] = useState(
-    () => localStorage.getItem('propsarthi_profile_photo') || user?.photo || user?.profileImage || ''
+    () => localStorage.getItem(photoStorageKey) || user?.photo || user?.profileImage || ''
   );
   const [form, setForm] = useState({
     name: String(user?.name || user?.customerName || user?.fullName || user?.adminName || ''),
@@ -176,7 +188,7 @@ export default function ProfilePage() {
     reader.onload = () => {
       const dataUrl = String(reader.result || '');
       setPhoto(dataUrl);
-      localStorage.setItem('propsarthi_profile_photo', dataUrl);
+      localStorage.setItem(photoStorageKey, dataUrl);
     };
     reader.readAsDataURL(file);
   };
@@ -224,6 +236,7 @@ export default function ProfilePage() {
   };
 
   const handleLogout = () => {
+    localStorage.removeItem('propsarthi_profile_photo');
     localStorage.removeItem(isPartner ? 'propsarthi_partner' : 'propsarthi_customer');
     navigate('/auth');
   };
