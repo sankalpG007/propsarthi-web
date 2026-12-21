@@ -479,14 +479,13 @@ export default function PartnerDashboardPage({ forcedRole }) {
     if (idx === 0) {
       console.log('[PartnerDashboard] sample rawLead:', rawLead);
     }
-    const realLeadId = lead.leadId || null;
     const isInquiryOnly = Boolean(
-      !realLeadId &&
-        (lead.inquiryId ||
-          lead.leadFlag === false ||
-          leadTab === 'Unassigned Inquiries' ||
-          unassignedLeads.includes(rawLead))
+      !lead.leadId &&
+        (leadTab === 'Unassigned Inquiries' ||
+          unassignedLeads.includes(rawLead) ||
+          lead.leadFlag === false)
     );
+    const realLeadId = !isInquiryOnly ? lead.leadId || lead.id || null : null;
     const leadId = realLeadId || lead.inquiryId || lead.id || null;
     const cardKey = leadId || idx;
     const phone = lead._phone;

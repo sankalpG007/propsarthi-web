@@ -560,10 +560,8 @@ export async function assignLeadToPartner(inquiryId, cpId, areaAdminId = '') {
   const params = {
     inquiryId,
     assignedAgentId: cpId,
+    areaAdminId: String(areaAdminId || cpId || '').trim(),
   };
-  if (areaAdminId && String(areaAdminId).trim()) {
-    params.areaAdminId = String(areaAdminId).trim();
-  }
-  const res = await apiClient.post('/Leads/saveLead', null, { params });
+  const res = await apiClient.post('/Leads/saveLead', {}, { params });
   return res.data;
 }
