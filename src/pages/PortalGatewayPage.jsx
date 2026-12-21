@@ -15,12 +15,14 @@ import {
   CreditCard,
   TrendingUp,
   MapPin,
+  X,
 } from 'lucide-react';
 import logoMark from '../assets/propsarthi_logo_mark.png';
 
 export default function PortalGatewayPage() {
   const navigate = useNavigate();
   const [showPartnerRoles, setShowPartnerRoles] = useState(false);
+  const [showAboutModal, setShowAboutModal] = useState(false);
 
   useEffect(() => {
     try {
@@ -66,6 +68,14 @@ export default function PortalGatewayPage() {
             Choose your workspace to continue. Browse RERA-verified properties or manage your
             real estate partner pipeline.
           </p>
+          <button
+            type="button"
+            onClick={() => setShowAboutModal(true)}
+            className="mt-5 inline-flex items-center gap-2 rounded-full border border-yellow-400/60 bg-[#0b1b3a]/80 px-5 py-2 text-sm font-semibold text-yellow-300 backdrop-blur-md transition-colors hover:bg-yellow-400 hover:text-[#0b1b3a]"
+          >
+            <Sparkles className="h-4 w-4" />
+            About PropSarthi
+          </button>
         </div>
 
         {/* Two Portal Cards */}
@@ -173,8 +183,29 @@ export default function PortalGatewayPage() {
           </div>
         </div>
 
-        {/* About PropSarthi Section */}
-        <section className="mt-16 border-t border-white/15 pt-14">
+        {/* About PropSarthi Modal */}
+        {showAboutModal && (
+          <div
+            onClick={() => setShowAboutModal(false)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setShowAboutModal(false);
+            }}
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-white/15 bg-[#0b1b3a] p-6 text-white shadow-2xl sm:p-8"
+            >
+              <button
+                type="button"
+                onClick={() => setShowAboutModal(false)}
+                aria-label="Close About PropSarthi"
+                className="sticky top-0 float-right rounded-full border border-white/20 bg-[#0b1b3a]/90 p-2 text-slate-300 transition hover:border-yellow-400 hover:text-yellow-400"
+              >
+                <X className="h-5 w-5" />
+              </button>
           {/* 1. Header & Elevator Pitch */}
           <div className="text-center">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-yellow-400/50 bg-[#0b1b3a]/80 px-4 py-1.5 text-xs font-semibold text-yellow-300 shadow-md backdrop-blur-md">
@@ -354,7 +385,9 @@ export default function PortalGatewayPage() {
               Maharashtra.
             </p>
           </div>
-        </section>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
