@@ -10,6 +10,7 @@ import PartnerDashboardPage from './pages/PartnerDashboardPage';
 import AuthPage from './pages/AuthPage';
 import ProfilePage from './pages/ProfilePage';
 import PrivacyPolicyPage from './pages/PrivacyPolicyPage';
+import AboutPage from './pages/AboutPage';
 
 export default function App() {
   return (
@@ -46,6 +47,7 @@ export default function App() {
           <Route path="/channel-partner/profile" element={<ProfilePage />} />
 
           {/* Legacy fallbacks & Privacy Policy */}
+          <Route path="/about" element={<AboutPage />} />
           <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/partner" element={<PartnerDashboardPage />} />

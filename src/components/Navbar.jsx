@@ -53,6 +53,7 @@ export default function Navbar() {
       { to: '/customer/activity', label: 'Activity', icon: Activity },
       { to: '/customer/favorites', label: 'Favorites', icon: Heart },
       { to: '/customer/profile', label: 'Profile', icon: User },
+      { to: '/about', label: 'About', icon: Building2 },
     ],
     area_admin: [
       { to: '/area-admin/home', label: 'Home', icon: Home },
