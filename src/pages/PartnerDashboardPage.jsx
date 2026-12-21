@@ -553,7 +553,7 @@ export default function PartnerDashboardPage({ forcedRole }) {
                         ? 'New'
                         : lead.status || 'Hot'
                 }
-                onChange={(e) => handleStatusChange(leadId, e.target.value, isInquiryOnly)}
+                onChange={(e) => handleStatusChange(realLeadId, e.target.value, isInquiryOnly)}
                 className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 outline-none"
               >
                 {['New', 'Hot', 'Warm', 'Cold', 'Site Visit', 'Closed'].map((s) => (
