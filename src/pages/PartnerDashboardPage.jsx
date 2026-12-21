@@ -420,8 +420,8 @@ export default function PartnerDashboardPage({ forcedRole }) {
   const handleSaveNote = async (e) => {
     e.preventDefault();
     if (!noteModalLead || !noteText.trim()) return;
-    if (!noteModalLead.leadId && noteModalLead.inquiryId) {
-      alert('Please assign this inquiry to a Channel Partner first to convert it into a Lead.');
+    if (noteModalLead._isInquiryOnly || !noteModalLead.leadId) {
+      alert('Please assign this inquiry to a Channel Partner first before updating status or adding notes.');
       return;
     }
     try {
@@ -467,11 +467,19 @@ export default function PartnerDashboardPage({ forcedRole }) {
 
   const renderLeadCard = (rawLead, idx) => {
     const lead = normalizeLead(rawLead);
-    const leadId = lead.id || lead.leadId || lead.inquiryId || idx;
+    const isInquiryOnly = Boolean(
+      !lead.leadId &&
+        (lead.inquiryId ||
+          lead.leadFlag === false ||
+          leadTab === 'Unassigned Inquiries' ||
+          unassignedLeads.includes(rawLead))
+    );
+    const leadId = lead.leadId || (!isInquiryOnly ? lead.id : null);
+    const cardKey = leadId || lead.inquiryId || lead.id || idx;
     const phone = lead._phone;
     return (
       <div
-        key={leadId}
+        key={cardKey}
         className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center"
       >
         <div>
@@ -520,7 +528,7 @@ export default function PartnerDashboardPage({ forcedRole }) {
                     ? 'New'
                     : lead.status || 'Hot'
             }
-            onChange={(e) => handleStatusChange(leadId, e.target.value)}
+            onChange={(e) => handleStatusChange(leadId, e.target.value, isInquiryOnly)}
             className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 outline-none"
           >
             {['New', 'Hot', 'Warm', 'Cold', 'Site Visit', 'Closed'].map((s) => (
@@ -532,7 +540,7 @@ export default function PartnerDashboardPage({ forcedRole }) {
 
           <button
             type="button"
-            onClick={() => setNoteModalLead(lead)}
+            onClick={() => setNoteModalLead({ ...lead, _isInquiryOnly: isInquiryOnly })}
             className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100"
           >
             <StickyNote className="h-3.5 w-3.5" />
