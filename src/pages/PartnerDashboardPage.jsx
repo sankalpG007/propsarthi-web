@@ -476,15 +476,19 @@ export default function PartnerDashboardPage({ forcedRole }) {
 
   const renderLeadCard = (rawLead, idx) => {
     const lead = normalizeLead(rawLead);
+    if (idx === 0) {
+      console.log('[PartnerDashboard] sample rawLead:', rawLead);
+    }
+    const realLeadId = lead.leadId || null;
     const isInquiryOnly = Boolean(
-      !lead.leadId &&
+      !realLeadId &&
         (lead.inquiryId ||
           lead.leadFlag === false ||
           leadTab === 'Unassigned Inquiries' ||
           unassignedLeads.includes(rawLead))
     );
-    const leadId = lead.leadId || (!isInquiryOnly ? lead.id : null);
-    const cardKey = leadId || lead.inquiryId || lead.id || idx;
+    const leadId = realLeadId || lead.inquiryId || lead.id || null;
+    const cardKey = leadId || idx;
     const phone = lead._phone;
     return (
       <div
@@ -527,7 +531,7 @@ export default function PartnerDashboardPage({ forcedRole }) {
             </>
           )}
 
-          {!isInquiryOnly && (
+          {!isInquiryOnly && Boolean(realLeadId) && (
             <>
               <select
                 value={
