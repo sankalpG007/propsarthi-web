@@ -420,12 +420,15 @@ export default function PartnerDashboardPage({ forcedRole }) {
   const handleSaveNote = async (e) => {
     e.preventDefault();
     if (!noteModalLead || !noteText.trim()) return;
-    if (noteModalLead._isInquiryOnly || !noteModalLead.leadId) {
+    const targetLeadId =
+      noteModalLead._resolvedLeadId ||
+      noteModalLead.leadId ||
+      (!noteModalLead._isInquiryOnly ? noteModalLead.id : null);
+    if (noteModalLead._isInquiryOnly || !targetLeadId) {
       alert('Please assign this inquiry to a Channel Partner first before updating status or adding notes.');
       return;
     }
     try {
-      const targetLeadId = noteModalLead.leadId || noteModalLead.id;
       const areaAdminAMid =
         noteModalLead.areaAdminAMid ||
         noteModalLead.areaAdminId ||
@@ -554,7 +557,13 @@ export default function PartnerDashboardPage({ forcedRole }) {
 
               <button
                 type="button"
-                onClick={() => setNoteModalLead({ ...lead, _isInquiryOnly: isInquiryOnly })}
+                onClick={() =>
+                  setNoteModalLead({
+                    ...lead,
+                    _isInquiryOnly: isInquiryOnly,
+                    _resolvedLeadId: realLeadId,
+                  })
+                }
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100"
               >
                 <StickyNote className="h-3.5 w-3.5" />
@@ -722,9 +731,7 @@ export default function PartnerDashboardPage({ forcedRole }) {
             <div className="mt-6 space-y-3">
               <h3 className="text-sm font-bold text-[#0B2559]">Recent Incoming Inquiries</h3>
               {(() => {
-                const recent = (unassignedLeads.length ? unassignedLeads : leads)
-                  .filter(isValidLead)
-                  .slice(0, 5);
+                const recent = unassignedLeads.filter(isValidLead).slice(0, 5);
                 return recent.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-xs text-slate-500">
                     {roleView === 'channel_partner' && (!stateName || !districtName) ? (
