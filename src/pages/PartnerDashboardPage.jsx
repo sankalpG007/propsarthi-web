@@ -34,6 +34,7 @@ import {
   createPropertyListing,
   updatePropertyListingStatus,
   deletePropertySite,
+  fetchChannelPartnersByAreaAdmin,
 } from '../api/propsarthiApi';
 import PropertyCard from '../components/PropertyCard';
 import AddPropertyWizardModal from '../components/AddPropertyWizardModal';
@@ -150,6 +151,7 @@ export default function PartnerDashboardPage({ forcedRole }) {
   const [noteModalLead, setNoteModalLead] = useState(null);
   const [noteText, setNoteText] = useState('');
   const [assignCpId, setAssignCpId] = useState('');
+  const [channelPartners, setChannelPartners] = useState([]);
 
   const partnerId = String(
     roleView === 'channel_partner'
@@ -182,7 +184,7 @@ export default function PartnerDashboardPage({ forcedRole }) {
         return fetchPartnerLeadsByStatus(partnerId, leadTab, roleView).catch(() => []);
       };
 
-      const [ownLeads, statusLeads, areaProps, locationDash, unassigned, inqCnt] =
+      const [ownLeads, statusLeads, areaProps, locationDash, unassigned, inqCnt, partnersList] =
         await Promise.all([
           fetchPartnerOwnLeads(partnerId, roleView).catch(() => []),
           fetchLeadsForTab(),
@@ -204,7 +206,11 @@ export default function PartnerDashboardPage({ forcedRole }) {
           roleView === 'area_admin'
             ? fetchAreaAdminInquiryCount(partnerId).catch(() => 0)
             : Promise.resolve(0),
+          roleView === 'area_admin'
+            ? fetchChannelPartnersByAreaAdmin(partnerId).catch(() => [])
+            : Promise.resolve([]),
         ]);
+      setChannelPartners(Array.isArray(partnersList) ? partnersList : []);
 
       const mergedLeadsMap = new Map();
       [...ownLeads, ...statusLeads].forEach((item, idx) => {
@@ -601,13 +607,22 @@ export default function PartnerDashboardPage({ forcedRole }) {
 
           {roleView === 'area_admin' && (
             <div className="flex items-center gap-1">
-              <input
-                type="text"
-                placeholder="CP ID"
+              <select
                 value={assignCpId}
                 onChange={(e) => setAssignCpId(e.target.value)}
-                className="w-20 rounded-lg border border-slate-200 px-2 py-1 text-xs outline-none"
-              />
+                className="max-w-[170px] rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs outline-none"
+              >
+                <option value="">Select Partner</option>
+                {channelPartners.map((agent, i) => {
+                  const cpVal = agent.cpId || agent.cpid || agent.agentUserId || agent.userId || '';
+                  const label = `${agent.name || agent.fullName || 'Partner'} (${cpVal || agent.id || i})`;
+                  return (
+                    <option key={cpVal || agent.id || i} value={cpVal}>
+                      {label}
+                    </option>
+                  );
+                })}
+              </select>
               <button
                 type="button"
                 onClick={() =>
@@ -849,6 +864,40 @@ export default function PartnerDashboardPage({ forcedRole }) {
                     )}
                   </div>
                 </div>
+              </div>
+            )}
+
+            {roleView === 'area_admin' && (
+              <div className="mt-6">
+                <h3 className="text-sm font-bold text-[#0B2559]">
+                  Channel Partners ({channelPartners.length})
+                </h3>
+                {channelPartners.length === 0 ? (
+                  <p className="mt-2 rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-400">
+                    No channel partners registered under this Area Admin yet.
+                  </p>
+                ) : (
+                  <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                    {channelPartners.map((agent, i) => {
+                      const cpVal = agent.cpId || agent.cpid || agent.agentUserId || agent.id || i;
+                      return (
+                        <div
+                          key={cpVal}
+                          className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs"
+                        >
+                          <p className="font-bold text-[#0B2559]">
+                            {agent.name || agent.fullName || 'Partner'}{' '}
+                            <span className="font-semibold text-emerald-700">({cpVal})</span>
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-slate-500">
+                            {agent.mobile || agent.mobileNo || 'N/A'} •{' '}
+                            {agent.districtName || agent.city || districtName || 'India'}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
           </section>
