@@ -207,7 +207,7 @@ export default function PartnerDashboardPage({ forcedRole }) {
             ? fetchAreaAdminInquiryCount(partnerId).catch(() => 0)
             : Promise.resolve(0),
           roleView === 'area_admin'
-            ? fetchChannelPartnersByAreaAdmin(partnerId).catch(() => [])
+            ? fetchChannelPartnersByAreaAdmin(stateName, districtName).catch(() => [])
             : Promise.resolve([]),
         ]);
       setChannelPartners(Array.isArray(partnersList) ? partnersList : []);

@@ -406,20 +406,23 @@ export async function fetchChannelPartnerById(cpId) {
   const cleanId = String(cpId ?? '').trim();
   if (!cleanId) return null;
   try {
-    const res = await apiClient.get(`/AgentUser/GetByCpId/${encodeURIComponent(cleanId)}`);
-    return res.data?.data ?? null;
+    const res = await apiClient.get(`/AgentUser/GetBycpId/${encodeURIComponent(cleanId)}`);
+    return res.data?.data?.data ?? res.data?.data ?? null;
   } catch (error) {
     if (error?.response?.status === 404) return null;
     throw error;
   }
 }
 
-export async function fetchChannelPartnersByAreaAdmin(areaAdminId) {
-  const cleanId = String(areaAdminId ?? '').trim();
-  if (!cleanId) return [];
+export async function fetchChannelPartnersByAreaAdmin(state, district, status = 'Approved') {
+  const cleanState = String(state ?? '').trim();
+  const cleanDistrict = String(district ?? '').trim();
+  if (!cleanState || !cleanDistrict) return [];
   try {
-    const res = await apiClient.get(`/AgentUser/getAllAgentByAreaAdmin/${encodeURIComponent(cleanId)}`);
-    const data = res.data?.data ?? res.data;
+    const res = await apiClient.get(
+      `/AgentUser/getAgentsByStatusAndLocation/${encodeURIComponent(status)}/${encodeURIComponent(cleanState)}/${encodeURIComponent(cleanDistrict)}`
+    );
+    const data = res.data?.data?.data ?? res.data?.data ?? res.data;
     return Array.isArray(data) ? data : [];
   } catch {
     return [];
