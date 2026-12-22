@@ -494,12 +494,9 @@ export default function PartnerDashboardPage({ forcedRole }) {
       !rawLead?.leadId &&
         (leadTab === 'Unassigned Inquiries' ||
           unassignedLeads.includes(rawLead) ||
-          lead.leadFlag === false ||
-          !rawLead?.inquiry)
+          lead.leadFlag === false)
     );
-    const realLeadId = !isInquiryOnly
-      ? rawLead?.leadId || (rawLead?.inquiry ? rawLead?.id : null)
-      : null;
+    const realLeadId = !isInquiryOnly ? rawLead?.leadId || rawLead?.id || null : null;
     const leadId = realLeadId || lead.inquiryId || lead.id || null;
     const cardKey = leadId || idx;
     const phone = lead._phone;
