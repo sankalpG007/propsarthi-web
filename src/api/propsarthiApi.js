@@ -402,6 +402,13 @@ export async function fetchAreaAdminById(amId) {
   }
 }
 
+export async function updateAreaAdminProfile(amId, payload) {
+  const cleanId = String(amId ?? '').trim();
+  if (!cleanId) throw new Error('Missing Area Admin ID');
+  const res = await apiClient.put(`/AreaAdmin/updateAreaAdminDetails/${encodeURIComponent(cleanId)}`, payload);
+  return res.data?.data ?? res.data;
+}
+
 export async function fetchChannelPartnerById(cpId) {
   const cleanId = String(cpId ?? '').trim();
   if (!cleanId) return null;
