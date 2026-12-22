@@ -12,7 +12,7 @@ export const LEADS_BASE_URL = `${API_BASE_URL}/Leads`;
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 20000,
+  timeout: 60000,
   headers: {
     'Content-Type': 'application/json',
     Accept: 'application/json',
@@ -384,7 +384,7 @@ export async function registerPartner(payload, role = 'area_admin') {
   if (!formData.has('photo')) formData.append('photo', emptyPng, 'photo.png');
 
   const res = await axios.post(`${API_BASE_URL}${prefix}/SignUp`, formData, {
-    timeout: 20000,
+    timeout: 60000,
     headers: { Accept: 'application/json' },
   });
   return res.data;
