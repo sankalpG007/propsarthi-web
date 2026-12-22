@@ -21,6 +21,7 @@ import {
   updateCustomerProfile,
   fetchAreaAdminById,
   fetchChannelPartnerById,
+  updateAreaAdminProfile,
 } from '../api/propsarthiApi';
 import { INDIA_STATES_DISTRICTS } from '../data/indiaStatesDistricts';
 
@@ -211,7 +212,18 @@ export default function ProfilePage() {
     setSaving(true);
     setSavedMsg('');
     try {
-      if (!isPartner && (user.cId || user.id)) {
+      let savedFromBackend = null;
+      if (isPartner && partner?.role !== 'channel_partner') {
+        const amId = user?.amId || user?.areaAdminId || user?.uniqueId;
+        if (amId) {
+          savedFromBackend = await updateAreaAdminProfile(String(amId), {
+            name: form.name,
+            email: form.email,
+            stateName: form.stateName,
+            districtName: form.districtName,
+          }).catch(() => null);
+        }
+      } else if (!isPartner && (user.cId || user.id)) {
         await updateCustomerProfile(String(user.cId || user.id), {
           name: form.name,
           customerName: form.name,
@@ -222,15 +234,22 @@ export default function ProfilePage() {
       }
       const updated = {
         ...user,
+        ...(savedFromBackend && typeof savedFromBackend === 'object' ? savedFromBackend : {}),
         ...form,
         state: form.stateName,
         district: form.districtName,
         city: form.districtName,
       };
-      localStorage.setItem(
-        isPartner ? 'propsarthi_partner' : 'propsarthi_customer',
-        JSON.stringify(updated)
-      );
+      if (isPartner) {
+        const roleKey =
+          partner?.role === 'channel_partner'
+            ? 'propsarthi_channel_partner'
+            : 'propsarthi_area_admin';
+        localStorage.setItem(roleKey, JSON.stringify(updated));
+        localStorage.setItem('propsarthi_partner', JSON.stringify(updated));
+      } else {
+        localStorage.setItem('propsarthi_customer', JSON.stringify(updated));
+      }
       if (isPartner && partner?.role === 'channel_partner') {
         const cpKeyId = user?.cpid || user?.cpId || user?.agentId || '';
         const locPayload = JSON.stringify({
