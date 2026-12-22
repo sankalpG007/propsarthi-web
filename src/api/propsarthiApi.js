@@ -402,10 +402,20 @@ export async function fetchAreaAdminById(amId) {
   }
 }
 
-export async function updateAreaAdminProfile(amId, payload) {
+export async function updateAreaAdminProfile(amId, payload = {}) {
   const cleanId = String(amId ?? '').trim();
   if (!cleanId) throw new Error('Missing Area Admin ID');
-  const res = await apiClient.put(`/AreaAdmin/updateAreaAdminDetails/${encodeURIComponent(cleanId)}`, payload);
+  const params = {};
+  if (payload.name !== undefined) params.name = payload.name;
+  if (payload.mobileAlt !== undefined) params.mobileAlt = payload.mobileAlt;
+  if (payload.area !== undefined) params.area = payload.area;
+  if (payload.industryFocus !== undefined) params.industryFocus = payload.industryFocus;
+  if (payload.propertyFocus !== undefined) params.propertyFocus = payload.propertyFocus;
+  const res = await apiClient.put(
+    `/AreaAdmin/updateAreaAdminDetails/${encodeURIComponent(cleanId)}`,
+    null,
+    { params }
+  );
   return res.data?.data ?? res.data;
 }
 
